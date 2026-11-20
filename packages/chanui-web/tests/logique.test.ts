@@ -21,3 +21,27 @@ describe('visiblePages', () => {
     expect(visiblePages(2, 3)).toEqual([1, 2, 3]);
   });
 });
+
+import { diffLines, gaugeLevel, sparkPath } from '../src/lib/data';
+
+describe('gaugeLevel', () => {
+  it('applique les seuils 70 et 90', () => {
+    expect([0, 69, 70, 90, 91, 100].map(gaugeLevel)).toEqual(['normal', 'normal', 'warning', 'warning', 'critical', 'critical']);
+  });
+});
+
+describe('sparkPath', () => {
+  it('va de gauche à droite, le plus haut en haut', () => {
+    expect(sparkPath([0, 10], 100, 32)).toBe('M0.0 30.0 L100.0 2.0');
+    expect(sparkPath([5])).toBe('');
+  });
+});
+
+describe('diffLines', () => {
+  it('repère lignes retirées, ajoutées et communes', () => {
+    const d = diffLines('a\nb\nc', 'a\nB\nc\nd');
+    expect(d.map((l) => l.kind + ':' + l.text)).toEqual(['same:a', 'del:b', 'add:B', 'same:c', 'add:d']);
+    expect(d[2]).toMatchObject({ new: 2 });
+    expect(d[3]).toMatchObject({ old: 3, new: 3 });
+  });
+});

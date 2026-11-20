@@ -4,6 +4,7 @@
     Alert, Avatar, AvatarGroup, Badge, Breadcrumb, Button, Card, Checkbox, CommandPalette, EmptyState, List, Menu, Modal,
     Pagination, ProgressBar, Radio, Segmented, Select, Sidebar, Skeleton, Switch, Table, Tabs, TextArea, TextField, Toaster,
     Tooltip, TopBar, toast, updateToast, Accordion, AudioPlayer, ChatBubble, DropZone, type Upload,
+    DiffViewer, FileTree, Gauge, LogViewer, StatCard, type LogEntry,
   } from '../src/lib';
   import Section from './Section.svelte';
 
@@ -80,6 +81,37 @@
     return URL.createObjectURL(new Blob([header, data], { type: 'audio/wav' }));
   }
   const sound = demoSound();
+
+  const logs: LogEntry[] = [
+    { time: '09:12:04', level: 'info', source: 'deploy', message: 'Construction de l’image panel:1.4.2' },
+    { time: '09:12:31', level: 'debug', source: 'deploy', message: 'Couche 3/7 reprise du cache' },
+    { time: '09:13:02', level: 'info', source: 'deploy', message: 'Image envoyée au registre' },
+    { time: '09:13:40', level: 'warn', source: 'proxy', message: 'Certificat valable encore 6 jours' },
+    { time: '09:14:05', level: 'error', source: 'journal', message: 'Connexion refusée par la base (délai dépassé après 30 s)' },
+    { time: '09:14:06', level: 'info', source: 'journal', message: 'Nouvelle tentative dans 10 s' },
+  ];
+  let gaugeValue = $state(64);
+  const tree = [
+    { id: 'src', name: 'src', children: [
+      { id: 'src/lib', name: 'lib', children: [{ id: 'src/lib/index.ts', name: 'index.ts' }, { id: 'src/lib/motion.ts', name: 'motion.ts' }] },
+      { id: 'src/main.ts', name: 'main.ts' },
+    ] },
+    { id: 'docs', name: 'docs', children: [{ id: 'docs/tokens.md', name: 'tokens.md' }] },
+    { id: 'package.json', name: 'package.json' },
+  ];
+  let treeOpen = $state(['src']);
+  let treeSelected = $state('src/main.ts');
+  const configBefore = `services:
+  panel:
+    image: panel:1.4.1
+    port: 8080
+    replicas: 1`;
+  const configAfter = `services:
+  panel:
+    image: panel:1.4.2
+    port: 8080
+    replicas: 2
+    healthcheck: /sante`;
 
   const services = [
     { name: 'Panel de comptes', status: 'En ligne', tone: 'success' as const, version: '1.4.2', updated: 'il y a 2 h' },
@@ -346,6 +378,33 @@
     <h3>Lecteur audio</h3>
     <AudioPlayer src={sound} title="Mémo vocal" subtitle="Enregistré hier (exemple)" />
   </Section>
+
+  <Section title="Données" note="Jauges : sous 70 % normal, de 70 à 90 % attention, au-delà critique. L’état est toujours écrit, pas seulement coloré.">
+    <h3>Cartes d’état</h3>
+    <div class="grid3">
+      <StatCard label="Déploiements ce mois" value="128" delta="+12 % sur un mois" direction="up" tone="success" trend={[8, 11, 9, 14, 13, 17, 21]} />
+      <StatCard label="Temps de réponse" value="182 ms" delta="+40 ms depuis hier" direction="up" tone="error" trend={[120, 130, 125, 140, 150, 170, 182]} />
+      <StatCard label="Espace libre" value="1,8 To" delta="−3 % cette semaine" direction="down" tone="warning" trend={[60, 58, 57, 55, 54, 52, 50]} />
+    </div>
+    <h3>Jauges</h3>
+    <div class="row gauges">
+      <Gauge label="Processeur" value={42} detail="4 cœurs" />
+      <Gauge label="Mémoire" value={gaugeValue} detail="Valeur réglable ci-dessous" />
+      <Gauge label="Disque" value={94} detail="1,88 To sur 2" />
+    </div>
+    <label class="slider">Mémoire : {gaugeValue} %
+      <input type="range" min="0" max="100" bind:value={gaugeValue} />
+    </label>
+    <h3>Journaux</h3>
+    <LogViewer label="Journaux du déploiement" entries={logs} height="220px" />
+    <h3>Arborescence</h3>
+    <div class="grid2">
+      <FileTree label="Fichiers du projet" nodes={tree} bind:expanded={treeOpen} bind:selected={treeSelected} />
+      <p class="muted">Choisi : <code>{treeSelected}</code><br />Flèches pour se déplacer, droite et gauche pour ouvrir et fermer, Entrée pour choisir.</p>
+    </div>
+    <h3>Différences</h3>
+    <DiffViewer label="deploy/panel.yaml" before={configBefore} after={configAfter} />
+  </Section>
 </main>
 
 <style>
@@ -371,6 +430,11 @@
   .skeleton-row { display: flex; gap: 14px; align-items: center; }
   .skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: var(--chanui-space-8); }
   .stat { margin: 0; font: var(--chanui-typography-title1); font-size: 34px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--chanui-space-16); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--chanui-space-16); align-items: start; }
+  .gauges { gap: var(--chanui-space-24); }
+  .slider input { accent-color: var(--chanui-color-accent); }
+  .slider { display: flex; flex-direction: column; gap: 6px; max-width: 320px; font: var(--chanui-typography-label); }
   .chat { padding: var(--chanui-space-16); border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-card); background: var(--chanui-color-surface); }
   .muted { margin: 0; color: var(--chanui-color-text-muted); }
   h1 {

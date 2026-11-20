@@ -44,3 +44,11 @@ export { default as Accordion, type AccordionItem } from './components/Accordion
 export { default as ChatBubble } from './components/ChatBubble.svelte';
 export { default as DropZone, type Upload } from './components/DropZone.svelte';
 export { default as AudioPlayer } from './components/AudioPlayer.svelte';
+
+// Données
+export { gaugeLevel, sparkPath, diffLines, type GaugeLevel, type DiffLine } from './data';
+export { default as LogViewer, type LogEntry, type LogLevel } from './components/LogViewer.svelte';
+export { default as StatCard } from './components/StatCard.svelte';
+export { default as Gauge } from './components/Gauge.svelte';
+export { default as FileTree, type TreeNode } from './components/FileTree.svelte';
+export { default as DiffViewer } from './components/DiffViewer.svelte';

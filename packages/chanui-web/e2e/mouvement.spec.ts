@@ -43,7 +43,7 @@ test('palette : ouverte sans animation', async ({ page }) => {
 
 test('toast : en partant, sa place se referme sans saut', async ({ page }) => {
   await page.getByRole('button', { name: 'Succès' }).click();
-  await page.getByRole('button', { name: 'Info' }).click();
+  await page.getByRole('button', { name: 'Info', exact: true }).click();
   const toasts = page.locator('.chanui-toast');
   await expect(toasts).toHaveCount(2);
   // Pile déployée au survol : le plus récent est en bas ; on le ferme et on suit l'autre, au-dessus.

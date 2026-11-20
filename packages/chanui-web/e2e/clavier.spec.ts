@@ -130,3 +130,42 @@ test('lecteur audio : lecture, pause, son coupé', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(seek).toHaveAttribute('aria-valuetext', /\d:\d\d \/ 0:06/);
 });
+
+test('journaux : filtrer par niveau', async ({ page }) => {
+  const log = page.getByRole('log', { name: 'Journaux du déploiement' });
+  await expect(log.locator('.line')).toHaveCount(6);
+  const info = page.getByRole('button', { name: 'Info 3' });
+  await info.click();
+  await expect(info).toHaveAttribute('aria-pressed', 'false');
+  await expect(log.locator('.line')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Détail 1' }).click();
+  await page.getByRole('button', { name: 'Alerte 1' }).click();
+  await page.getByRole('button', { name: 'Erreur 1' }).click();
+  await expect(log).toContainText('Aucune ligne pour ces niveaux');
+});
+
+test('arborescence : flèches, ouverture, choix au clavier', async ({ page }) => {
+  const src = page.getByRole('treeitem', { name: 'src', exact: true });
+  await src.focus();
+  await expect(src).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowDown');
+  const lib = page.getByRole('treeitem', { name: 'lib' });
+  await expect(lib).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(lib).toHaveAttribute('aria-expanded', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('treeitem', { name: 'index.ts' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('treeitem', { name: 'index.ts' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowLeft');
+  await expect(lib).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(lib).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('jauge : seuils écrits en toutes lettres', async ({ page }) => {
+  await expect(page.getByRole('meter', { name: 'Processeur' })).toHaveAttribute('aria-valuetext', '42 %, Normal');
+  await expect(page.getByRole('meter', { name: 'Disque' })).toHaveAttribute('aria-valuetext', '94 %, Critique');
+  await page.getByRole('slider').last().fill('80');
+  await expect(page.getByRole('meter', { name: 'Mémoire' })).toHaveAttribute('aria-valuetext', '80 %, Attention');
+});
