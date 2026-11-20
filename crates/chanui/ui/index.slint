@@ -1,2 +1,15 @@
-// Point d'entrée de ChanUI natif. Seul ChanTheme est exposé à Rust (bascule clair/sombre, mouvement réduit).
-export { ChanTheme } from "tokens.slint";
+// Point d'entrée de ChanUI natif.
+import "fonts/Nunito-Regular.ttf";
+import "fonts/Nunito-SemiBold.ttf";
+import "fonts/Nunito-Bold.ttf";
+import "fonts/JetBrainsMono-Regular.ttf";
+
+export { ChanTheme, ChanSpace, ChanRadius, ChanSize, ChanType, ChanFont } from "tokens.slint";
+export { ChanIcons } from "icons.slint";
+export { FocusRing, Icon, Spinner, Tone, ChanTone } from "common.slint";
+export { Button, ButtonVariant, ControlSize } from "button.slint";
+export { TextField, TextArea, Select } from "fields.slint";
+export { Checkbox, Radio, Switch } from "choices.slint";
+export { ToastData, ChanToneIcon, Toast, ToastStack, Alert, Badge, Counter, ProgressBar, Skeleton, Tooltip, EmptyState } from "feedback.slint";
+export { NavItem, MenuEntry, CommandEntry, TopBar, Sidebar, Tabs, Segmented, Breadcrumb, Pagination, Menu, Modal, CommandPalette } from "navigation.slint";
+export { Card, CardButton, Avatar, AvatarSize, AvatarGroup, ListFrame, ListRow, ListText, TableCell, TableColumn, Table } from "content.slint";

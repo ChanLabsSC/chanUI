@@ -1,0 +1,174 @@
+import { ChanTheme, ChanSize, ChanMotion, ChanType } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon } from "common.slint";
+
+/** Squelette commun : ligne cliquable de 44 px, Espace pour activer, anneau de focus sur la marque. */
+component ChoiceRow {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <length> mark-width: 20px;
+    in property <length> mark-height: 20px;
+    in property <length> mark-radius: 5px;
+    in property <length> gap: 10px;
+    out property <bool> keyboard-focus;
+    out property <bool> focused: fs.has-focus;
+    callback activate();
+    forward-focus: fs;
+    min-height: ChanSize.touch-min;
+    opacity: root.enabled ? 1 : 0.5;
+
+    HorizontalLayout {
+        spacing: root.gap;
+        alignment: start;
+        mark := Rectangle {
+            width: root.mark-width;
+            height: root.mark-height;
+            y: (parent.height - self.height) / 2;
+            @children
+            FocusRing {
+                shown: root.keyboard-focus && fs.has-focus;
+                radius: root.mark-radius;
+            }
+        }
+        Text {
+            text: root.text;
+            color: ChanTheme.text;
+            font-size: ChanType.body-size;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+        clicked => { fs.focus(); root.activate(); }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        focus-changed-event(reason) => {
+            root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation;
+        }
+        key-pressed(event) => {
+            if event.text == Key.Space { root.activate(); return accept; }
+            reject
+        }
+    }
+}
+
+export component Checkbox {
+    in property <string> text;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(checked: bool);
+    forward-focus: row;
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { row.activate(); }
+
+    row := ChoiceRow {
+        text: root.text;
+        enabled: root.enabled;
+        activate => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+        Rectangle {
+            border-radius: 5px;
+            border-width: root.checked ? 0 : 1.5px;
+            border-color: ChanTheme.border-strong;
+            background: root.checked ? ChanTheme.accent : ChanTheme.input;
+            animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+            Icon {
+                source: ChanIcons.check;
+                size: 14px;
+                color: ChanTheme.on-accent;
+                opacity: root.checked ? 1 : 0;
+                animate opacity { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+            }
+        }
+    }
+}
+
+/** Bouton radio : `value` est comparé à `group-value`, partagé par les radios du groupe. */
+export component Radio {
+    in property <string> text;
+    in property <string> value;
+    in-out property <string> group-value;
+    in property <bool> enabled: true;
+    callback selected(value: string);
+    property <bool> checked: root.value == root.group-value;
+    forward-focus: row;
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { row.activate(); }
+
+    row := ChoiceRow {
+        text: root.text;
+        enabled: root.enabled;
+        mark-radius: 10px;
+        activate => {
+            root.group-value = root.value;
+            root.selected(root.value);
+        }
+        Rectangle {
+            border-radius: 10px;
+            border-width: root.checked ? 0 : 1.5px;
+            border-color: ChanTheme.border-strong;
+            background: root.checked ? ChanTheme.accent : ChanTheme.input;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: ChanTheme.on-accent;
+                opacity: root.checked ? 1 : 0;
+            }
+        }
+    }
+}
+
+export component Switch {
+    in property <string> text;
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled(checked: bool);
+    forward-focus: row;
+    accessible-role: switch;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { row.activate(); }
+
+    row := ChoiceRow {
+        text: root.text;
+        enabled: root.enabled;
+        mark-width: 48px;
+        mark-height: 28px;
+        mark-radius: 14px;
+        gap: 12px;
+        activate => {
+            root.checked = !root.checked;
+            root.toggled(root.checked);
+        }
+        Rectangle {
+            border-radius: 14px;
+            background: root.checked ? ChanTheme.accent : ChanTheme.border-strong;
+            animate background { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+            Rectangle {
+                x: root.checked ? 24px : 4px;
+                width: 20px;
+                height: 20px;
+                border-radius: 10px;
+                background: root.checked ? ChanTheme.on-accent : ChanTheme.surface;
+                animate x, background { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+            }
+        }
+    }
+}

@@ -1,0 +1,275 @@
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { FocusRing, Tone } from "common.slint";
+import { Badge } from "feedback.slint";
+
+/** Surface commune des cartes. */
+component CardSurface {
+    in property <string> title;
+    in property <bool> clickable;
+    callback clicked();
+    property <bool> keyboard-focus;
+    property <bool> lifted: root.clickable && area.has-hover;
+    forward-focus: fs;
+    // Le contenu est décalé par le soulèvement : sa taille est reportée à la main.
+    min-width: content.min-width;
+    min-height: content.min-height;
+    preferred-width: content.preferred-width;
+    preferred-height: content.preferred-height;
+    property <length> lift: root.lifted ? ChanMotion.rules-hover-lift : 0;
+    animate lift { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
+    Rectangle {
+        y: root.lift;
+        border-radius: ChanRadius.card;
+        border-width: 1px;
+        border-color: ChanTheme.border;
+        background: ChanTheme.surface;
+        drop-shadow-offset-y: root.lifted ? ChanTheme.shadow-popover-y : ChanTheme.shadow-card-y;
+        drop-shadow-blur: root.lifted ? ChanTheme.shadow-popover-blur : ChanTheme.shadow-card-blur;
+        drop-shadow-color: root.lifted ? ChanTheme.shadow-popover-color : ChanTheme.shadow-card-color;
+        FocusRing { shown: root.keyboard-focus && fs.has-focus; radius: ChanRadius.card; }
+    }
+    content := VerticalLayout {
+        y: root.lift;
+        padding: 20px;
+        spacing: 8px;
+        if root.title != "": Text {
+            text: root.title;
+            color: ChanTheme.text;
+            font-size: 17px;
+            font-weight: ChanType.title3-weight;
+            accessible-role: none;
+        }
+    @children
+    }
+    area := TouchArea {
+        enabled: root.clickable;
+        mouse-cursor: root.clickable ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+    fs := FocusScope {
+        enabled: root.clickable;
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+/** Carte statique. */
+export component Card inherits CardSurface {
+    accessible-role: groupbox;
+    accessible-label: root.title;
+}
+
+/** Carte cliquable : se soulève au survol, Entrée ou Espace pour l'activer. */
+export component CardButton inherits CardSurface {
+    clickable: true;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-action-default => { root.clicked(); }
+}
+
+export enum AvatarSize { s, m, l }
+
+export component Avatar {
+    in property <string> name;
+    /** Initiale affichée (Slint ne découpe pas les chaînes : l'app la fournit). */
+    in property <string> initial;
+    in property <image> photo;
+    in property <AvatarSize> size: m;
+    in property <color> tint: ChanTheme.active;
+    in property <bool> decorative;
+    property <length> d: root.size == AvatarSize.s ? 32px : root.size == AvatarSize.l ? 56px : 40px;
+    width: root.d;
+    height: root.d;
+    accessible-role: image;
+    // Décoratif : nom vide, le nom est déjà écrit à côté.
+    accessible-label: root.decorative ? "" : root.name;
+    Rectangle {
+        border-radius: root.d / 2;
+        background: root.tint;
+        clip: true;
+        if root.photo.width == 0: Text {
+            text: root.initial;
+            color: ChanTheme.text;
+            font-size: root.size == AvatarSize.s ? 12px : root.size == AvatarSize.l ? 22px : 16px;
+            font-weight: ChanType.title3-weight;
+            accessible-role: none;
+        }
+        if root.photo.width > 0: Image {
+            width: 100%;
+            height: 100%;
+            source: root.photo;
+            image-fit: cover;
+            accessible-role: none;
+        }
+    }
+}
+
+/** Groupe d'avatars qui se chevauchent, avec « +n » au-delà de `max`. */
+export component AvatarGroup {
+    in property <[string]> initials;
+    in property <string> label;
+    in property <int> max: 3;
+    accessible-role: image;
+    accessible-label: root.label;
+    property <int> shown: Math.min(root.max, root.initials.length);
+    width: (root.shown + (root.initials.length > root.max ? 1 : 0)) * 30px + 14px;
+    height: 44px;
+    for initial[i] in root.initials: Rectangle {
+        x: i * 30px;
+        width: 44px;
+        height: 44px;
+        visible: i < root.max;
+        border-radius: 22px;
+        background: ChanTheme.background;
+        Avatar { initial: initial; decorative: true; }
+    }
+    if root.initials.length > root.max: Rectangle {
+        x: root.shown * 30px;
+        width: 44px;
+        height: 44px;
+        border-radius: 22px;
+        background: ChanTheme.background;
+        Rectangle {
+            width: 40px;
+            height: 40px;
+            border-radius: 20px;
+            background: ChanTheme.active;
+            Text {
+                text: "+" + (root.initials.length - root.max);
+                color: ChanTheme.text;
+                font-size: 14px;
+                font-weight: ChanType.title3-weight;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+/** Cadre de liste : bordure, rayon et séparateurs entre les lignes (`ListRow`). */
+export component ListFrame inherits Rectangle {
+    in property <string> label;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    clip: true;
+    accessible-role: list;
+    accessible-label: root.label;
+    VerticalLayout {
+        @children
+    }
+}
+
+/** Ligne de liste : titre, sous-titre, et éléments de droite en enfants. */
+export component ListRow {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <bool> divider: true;
+    accessible-role: list-item;
+    accessible-label: root.title;
+    accessible-description: root.subtitle;
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 14px;
+        @children
+    }
+    if root.divider: Rectangle { y: parent.height - 1px; height: 1px; background: ChanTheme.border; }
+}
+
+/** Texte principal et secondaire d'une ligne de liste. */
+export component ListText inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    horizontal-stretch: 1;
+    alignment: center;
+    Text {
+        text: root.title;
+        color: ChanTheme.text;
+        font-size: ChanType.body-bold-size;
+        font-weight: ChanType.body-bold-weight;
+        overflow: elide;
+        accessible-role: none;
+    }
+    if root.subtitle != "": Text {
+        text: root.subtitle;
+        color: ChanTheme.text-muted;
+        font-size: ChanType.small-size;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+export struct TableCell {
+    text: string,
+    /** Affiche la cellule en badge de ce ton (neutral = texte simple). */
+    badge: bool,
+    tone: Tone,
+}
+
+export struct TableColumn {
+    label: string,
+    muted: bool,
+    /** Largeur relative. */
+    stretch: float,
+}
+
+/** Tableau simple : la première colonne est l'en-tête de ligne. */
+export component Table inherits Rectangle {
+    in property <string> caption;
+    in property <[TableColumn]> columns;
+    in property <[[TableCell]]> rows;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    clip: true;
+    accessible-role: table;
+    accessible-label: root.caption;
+    VerticalLayout {
+        HorizontalLayout {
+            padding-left: 18px;
+            padding-right: 18px;
+            height: 44px;
+            for col in root.columns: Text {
+                horizontal-stretch: col.stretch;
+                min-width: 0;
+                preferred-width: 0;
+                text: col.label;
+                color: ChanTheme.text-muted;
+                font-size: ChanType.small-size;
+                font-weight: ChanType.title3-weight;
+                vertical-alignment: center;
+            }
+        }
+        for row[r] in root.rows: VerticalLayout {
+            Rectangle { height: 1px; background: ChanTheme.border; }
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                height: 52px;
+                for cell[c] in row: HorizontalLayout {
+                    horizontal-stretch: root.columns[c].stretch;
+                    min-width: 0;
+                    preferred-width: 0;
+                    alignment: start;
+                    if cell.badge: VerticalLayout { alignment: center; Badge { text: cell.text; tone: cell.tone; } }
+                    if !cell.badge: Text {
+                        text: cell.text;
+                        color: root.columns[c].muted ? ChanTheme.text-muted : ChanTheme.text;
+                        font-size: c == 0 ? ChanType.body-bold-size : ChanType.label-size;
+                        font-weight: c == 0 ? ChanType.body-bold-weight : ChanType.body-weight;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+}

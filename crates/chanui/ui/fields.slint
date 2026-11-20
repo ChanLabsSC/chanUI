@@ -1,0 +1,311 @@
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon } from "common.slint";
+
+/** Libellé, aide et erreur communs aux champs. */
+component FieldFrame inherits VerticalLayout {
+    alignment: start;
+    in property <string> label;
+    in property <string> help;
+    in property <string> error;
+    spacing: 6px;
+    Text {
+        text: root.label;
+        color: ChanTheme.text;
+        font-size: ChanType.label-size;
+        font-weight: ChanType.label-weight;
+    }
+    @children
+    if root.error != "": HorizontalLayout {
+        spacing: 6px;
+        alignment: start;
+        Icon {
+            source: ChanIcons.circle-x;
+            size: ChanSize.icon-s;
+            color: ChanTheme.danger-text;
+        }
+        Text {
+            text: root.error;
+            color: ChanTheme.danger-text;
+            font-size: ChanType.small-size;
+        }
+    }
+    if root.help != "": Text {
+        text: root.help;
+        color: ChanTheme.text-muted;
+        font-size: ChanType.small-size;
+        wrap: word-wrap;
+    }
+}
+
+/** Boîte de champ : bordure, survol, halo doux au focus. */
+component FieldBox inherits Rectangle {
+    in property <bool> focused;
+    in property <bool> hovered;
+    in property <bool> invalid;
+    in property <bool> enabled: true;
+    border-radius: ChanRadius.input;
+    background: ChanTheme.input;
+    border-width: 1px;
+    border-color: root.invalid ? ChanTheme.danger-text : root.focused ? ChanTheme.accent : root.hovered && root.enabled ? ChanTheme.text-muted : ChanTheme.border-strong;
+    opacity: root.enabled ? 1 : 0.5;
+    animate border-color { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+    Rectangle {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        border-radius: ChanRadius.input + 3px;
+        border-width: 3px;
+        border-color: ChanTheme.accent-soft;
+        opacity: root.focused ? 1 : 0;
+        animate opacity { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+    }
+    @children
+}
+
+export component TextField {
+    in property <string> label;
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <string> help;
+    in property <string> error;
+    in property <image> icon;
+    in property <bool> enabled: true;
+    in property <InputType> input-type: InputType.text;
+    callback edited(text: string);
+    callback accepted(text: string);
+    forward-focus: input;
+    horizontal-stretch: 1;
+    min-width: 160px;
+    preferred-width: 280px;
+
+    FieldFrame {
+        label: root.label;
+        help: root.help;
+        error: root.error;
+        FieldBox {
+            height: ChanSize.control-m;
+            focused: input.has-focus;
+            hovered: area.has-hover;
+            invalid: root.error != "";
+            enabled: root.enabled;
+            area := TouchArea {
+                mouse-cursor: MouseCursor.text;
+                clicked => { input.focus(); }
+            }
+            if root.icon.width > 0: Icon {
+                x: 14px;
+                source: root.icon;
+                color: ChanTheme.text-muted;
+            }
+            Text {
+                x: input.x;
+                width: input.width;
+                text: root.placeholder;
+                visible: root.text == "";
+                color: ChanTheme.text-muted;
+                font-size: ChanType.body-size;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            input := TextInput {
+                x: root.icon.width > 0 ? 44px : 14px;
+                width: parent.width - self.x - 14px;
+                text <=> root.text;
+                enabled: root.enabled;
+                input-type: root.input-type;
+                single-line: true;
+                color: ChanTheme.text;
+                selection-background-color: ChanTheme.accent-soft;
+                selection-foreground-color: ChanTheme.text;
+                font-size: ChanType.body-size;
+                vertical-alignment: center;
+                accessible-label: root.label;
+                accessible-description: root.error != "" ? root.error : root.help;
+                accessible-placeholder-text: root.placeholder;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+        }
+    }
+}
+
+export component TextArea {
+    in property <string> label;
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <string> help;
+    in property <string> error;
+    in property <bool> enabled: true;
+    callback edited(text: string);
+    forward-focus: input;
+    horizontal-stretch: 1;
+    min-width: 160px;
+    preferred-width: 280px;
+
+    FieldFrame {
+        label: root.label;
+        help: root.help;
+        error: root.error;
+        FieldBox {
+            min-height: 96px;
+            focused: input.has-focus;
+            hovered: area.has-hover;
+            invalid: root.error != "";
+            enabled: root.enabled;
+            area := TouchArea {
+                mouse-cursor: MouseCursor.text;
+                clicked => { input.focus(); }
+            }
+            Text {
+                x: 14px;
+                y: 12px;
+                width: parent.width - 28px;
+                text: root.placeholder;
+                visible: root.text == "";
+                color: ChanTheme.text-muted;
+                font-size: ChanType.body-size;
+                wrap: word-wrap;
+                accessible-role: none;
+            }
+            input := TextInput {
+                x: 14px;
+                y: 12px;
+                width: parent.width - 28px;
+                height: parent.height - 24px;
+                text <=> root.text;
+                enabled: root.enabled;
+                single-line: false;
+                wrap: word-wrap;
+                color: ChanTheme.text;
+                selection-background-color: ChanTheme.accent-soft;
+                selection-foreground-color: ChanTheme.text;
+                font-size: ChanType.body-size;
+                accessible-label: root.label;
+                accessible-description: root.error != "" ? root.error : root.help;
+                edited => { root.edited(self.text); }
+            }
+        }
+    }
+}
+
+/** Liste déroulante : flèches haut/bas pour changer de valeur, Entrée ou Espace pour ouvrir la liste. */
+export component Select {
+    in property <string> label;
+    in property <[string]> options;
+    in-out property <int> current-index;
+    out property <string> current-value: root.options[root.current-index];
+    in property <string> help;
+    in property <string> error;
+    in property <bool> enabled: true;
+    callback selected(index: int);
+    forward-focus: fs;
+    horizontal-stretch: 1;
+    min-width: 160px;
+    preferred-width: 280px;
+
+    property <bool> keyboard-focus;
+    property <bool> open;
+
+    function choose(i: int) {
+        root.current-index = Math.clamp(i, 0, root.options.length - 1);
+        root.selected(root.current-index);
+    }
+
+    FieldFrame {
+        label: root.label;
+        help: root.help;
+        error: root.error;
+        box := FieldBox {
+            height: ChanSize.control-m;
+            focused: fs.has-focus || root.open;
+            hovered: area.has-hover;
+            invalid: root.error != "";
+            enabled: root.enabled;
+            accessible-role: combobox;
+            accessible-label: root.label;
+            accessible-value: root.current-value;
+            accessible-expandable: true;
+            accessible-expanded: root.open;
+            accessible-action-expand => { popup.show(); }
+            Text {
+                x: 14px;
+                width: parent.width - 54px;
+                text: root.current-value;
+                color: ChanTheme.text;
+                font-size: ChanType.body-size;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Icon {
+                x: parent.width - 32px;
+                source: ChanIcons.chevron-down;
+                color: ChanTheme.text-muted;
+            }
+            area := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: pointer;
+                clicked => { fs.focus(); popup.show(); }
+            }
+            fs := FocusScope {
+                enabled: root.enabled;
+                focus-changed-event(reason) => {
+                    root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation;
+                }
+                key-pressed(event) => {
+                    if event.text == Key.UpArrow { root.choose(root.current-index - 1); return accept; }
+                    if event.text == Key.DownArrow { root.choose(root.current-index + 1); return accept; }
+                    if event.text == Key.Return || event.text == Key.Space { popup.show(); return accept; }
+                    reject
+                }
+            }
+            popup := PopupWindow {
+                x: 0;
+                y: parent.height + 6px;
+                width: parent.width;
+                init => { root.open = true; }
+                close-policy: close-on-click-outside;
+                Rectangle {
+                    border-radius: ChanRadius.card;
+                    border-width: 1px;
+                    border-color: ChanTheme.border;
+                    background: ChanTheme.surface;
+                    drop-shadow-offset-y: ChanTheme.shadow-popover-y;
+                    drop-shadow-blur: ChanTheme.shadow-popover-blur;
+                    drop-shadow-color: ChanTheme.shadow-popover-color;
+                    VerticalLayout {
+                        padding: 8px;
+                        for option[i] in root.options: Rectangle {
+                            height: 42px;
+                            border-radius: 12px;
+                            background: item-area.has-hover || i == root.current-index ? ChanTheme.active : transparent;
+                            accessible-role: list-item;
+                            accessible-label: option;
+                            accessible-item-selected: i == root.current-index;
+                            Text {
+                                x: 12px;
+                                text: option;
+                                color: ChanTheme.text;
+                                font-size: ChanType.label-size;
+                                font-weight: ChanType.label-weight;
+                                vertical-alignment: center;
+                            }
+                            item-area := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.choose(i); root.open = false; popup.close(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    FocusRing {
+        y: box.y;
+        height: box.height;
+        shown: root.keyboard-focus && fs.has-focus && !root.open;
+        radius: ChanRadius.input;
+    }
+}

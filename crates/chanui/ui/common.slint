@@ -1,0 +1,83 @@
+// Briques partagées : anneau de focus, icône, indicateur de chargement, tons.
+import { ChanTheme, ChanSize, ChanMotion } from "tokens.slint";
+
+/** Anneau de focus clavier : un écart de fond puis un anneau d'accent (tailles dans les tokens). */
+export component FocusRing {
+    in property <bool> shown;
+    in property <length> radius;
+    property <length> offset: ChanSize.focus-ring-gap + ChanSize.focus-ring-width;
+    // Sans taille explicite, le composant couvre son parent.
+    Rectangle {
+        x: -root.offset;
+        y: -root.offset;
+        width: root.width + 2 * root.offset;
+        height: root.height + 2 * root.offset;
+        border-radius: root.radius + root.offset;
+        border-width: ChanSize.focus-ring-width;
+        border-color: ChanTheme.accent;
+        visible: root.shown;
+    }
+}
+
+/** Icône Lucide teintée. */
+export component Icon inherits Image {
+    in property <length> size: 18px;
+    in property <color> color: ChanTheme.text;
+    width: root.size;
+    height: root.size;
+    colorize: root.color;
+    accessible-role: none;
+}
+
+/** Cercle qui tourne ; immobile si le mouvement réduit est demandé. */
+export component Spinner {
+    in property <length> size: 18px;
+    in property <color> color: ChanTheme.text;
+    width: root.size;
+    height: root.size;
+    accessible-role: progress-indicator;
+    accessible-label: @tr("Chargement");
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M21 12a9 9 0 1 1-9-9";
+        stroke: root.color.with-alpha(0.25);
+        stroke-width: 2.5px;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M21 12a9 9 0 0 0-9-9";
+        stroke: root.color;
+        stroke-width: 2.5px;
+        stroke-line-cap: round;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-rotation: ChanTheme.reduced-motion ? 0deg : (animation-tick() / 900ms) * 360deg;
+    }
+}
+
+export enum Tone { neutral, success, info, warning, error, accent }
+
+/** Couleurs et icône de chaque ton : l'état n'est jamais porté par la couleur seule. */
+export global ChanTone {
+    public pure function background(tone: Tone) -> color {
+        if tone == Tone.success { return ChanTheme.success-background; }
+        if tone == Tone.info { return ChanTheme.info-background; }
+        if tone == Tone.warning { return ChanTheme.warning-background; }
+        if tone == Tone.error { return ChanTheme.error-background; }
+        if tone == Tone.accent { return ChanTheme.accent-soft; }
+        return ChanTheme.active;
+    }
+    public pure function foreground(tone: Tone) -> color {
+        if tone == Tone.success { return ChanTheme.success-text; }
+        if tone == Tone.info { return ChanTheme.info-text; }
+        if tone == Tone.warning { return ChanTheme.warning-text; }
+        if tone == Tone.error { return ChanTheme.error-text; }
+        if tone == Tone.accent { return ChanTheme.accent-text; }
+        return ChanTheme.text-muted;
+    }
+}

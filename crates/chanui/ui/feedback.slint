@@ -1,0 +1,421 @@
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon, Tone, ChanTone } from "common.slint";
+
+export struct ToastData {
+    id: int,
+    title: string,
+    description: string,
+    tone: Tone,
+    /** Libellé du bouton d'action ; vide = pas d'action. */
+    action: string,
+    /** 0 à 100 ; négatif = pas de barre. */
+    progress: float,
+    /** Fermeture automatique ; false pour un toast qui reste (progression). */
+    auto-dismiss: bool,
+}
+
+/** Icône associée à chaque ton (l'état n'est jamais porté par la couleur seule). */
+export global ChanToneIcon {
+    public pure function icon(tone: Tone) -> image {
+        if tone == Tone.success { return ChanIcons.circle-check; }
+        if tone == Tone.info { return ChanIcons.info; }
+        if tone == Tone.warning { return ChanIcons.triangle-alert; }
+        if tone == Tone.error { return ChanIcons.circle-alert; }
+        if tone == Tone.accent { return ChanIcons.sparkles; }
+        return ChanIcons.bell;
+    }
+}
+
+/** Petit bouton icône rond (fermer). */
+component IconButton {
+    in property <image> icon;
+    in property <string> label;
+    in property <length> size: 28px;
+    callback clicked();
+    property <bool> keyboard-focus;
+    width: root.size;
+    height: root.size;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    forward-focus: fs;
+    Rectangle {
+        border-radius: self.height / 2;
+        background: area.has-hover ? ChanTheme.active : transparent;
+        animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+        Icon { source: root.icon; size: ChanSize.icon-s; color: ChanTheme.text-muted; }
+    }
+    FocusRing { shown: root.keyboard-focus && fs.has-focus; radius: root.size / 2; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+export component Toast {
+    in property <ToastData> data;
+    callback dismissed(id: int);
+    callback action(id: int);
+    property <bool> shown;
+    property <bool> hovered: area.has-hover;
+    width: ChanSize.toast-width;
+    accessible-role: groupbox;
+    accessible-label: root.data.title;
+    accessible-description: root.data.description;
+    init => { root.shown = true; }
+
+    // Entrée : monte de 14 px en fondu.
+    opacity: root.shown ? 1 : 0;
+    animate opacity { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
+
+    area := TouchArea { }
+    // shortcut: la pause au survol relance le délai complet au lieu du temps restant ; suffisant pour des toasts de 7 s.
+    Timer {
+        interval: 7000ms;
+        running: root.data.auto-dismiss && !root.hovered;
+        triggered => { root.dismissed(root.data.id); }
+    }
+    Rectangle {
+        y: root.shown ? 0 : 14px;
+        animate y { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
+        border-radius: 18px;
+        border-width: 1px;
+        border-color: ChanTheme.border;
+        background: ChanTheme.surface;
+        drop-shadow-offset-y: ChanTheme.shadow-popover-y;
+        drop-shadow-blur: ChanTheme.shadow-popover-blur;
+        drop-shadow-color: ChanTheme.shadow-popover-color;
+        HorizontalLayout {
+            padding: 14px;
+            spacing: 12px;
+            Rectangle {
+                width: 34px;
+                height: 34px;
+                y: 0;
+                border-radius: 17px;
+                background: ChanTone.background(root.data.tone);
+                Icon { source: ChanToneIcon.icon(root.data.tone); color: ChanTone.foreground(root.data.tone); }
+            }
+            VerticalLayout {
+                spacing: 2px;
+                alignment: start;
+                Text {
+                    text: root.data.title;
+                    color: ChanTheme.text;
+                    font-size: ChanType.body-bold-size;
+                    font-weight: ChanType.body-bold-weight;
+                    wrap: word-wrap;
+                }
+                if root.data.description != "": Text {
+                    text: root.data.description;
+                    color: ChanTheme.text-muted;
+                    font-size: ChanType.small-size;
+                    wrap: word-wrap;
+                }
+                if root.data.progress >= 0: Rectangle {
+                    height: 16px;
+                    Rectangle {
+                        y: 10px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: ChanTheme.active;
+                        accessible-role: progress-indicator;
+                        accessible-label: root.data.title;
+                        accessible-value: root.data.progress;
+                        accessible-value-minimum: 0;
+                        accessible-value-maximum: 100;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * root.data.progress / 100;
+                            border-radius: 3px;
+                            background: ChanTheme.accent;
+                            animate width { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+                        }
+                    }
+                }
+                if root.data.action != "": HorizontalLayout {
+                    alignment: start;
+                    padding-top: 6px;
+                    Text {
+                        text: root.data.action;
+                        color: ChanTheme.accent-text;
+                        font-size: ChanType.label-size;
+                        font-weight: ChanType.title3-weight;
+                        accessible-role: button;
+                        accessible-label: self.text;
+                        accessible-action-default => { root.action(root.data.id); root.dismissed(root.data.id); }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.action(root.data.id); root.dismissed(root.data.id); }
+                        }
+                    }
+                }
+            }
+            IconButton {
+                icon: ChanIcons.x;
+                label: @tr("Fermer");
+                clicked => { root.dismissed(root.data.id); }
+            }
+        }
+    }
+}
+
+/** Pile de toasts en bas à droite : à placer en dernier dans la fenêtre pour passer au-dessus. */
+export component ToastStack {
+    in property <[ToastData]> toasts;
+    callback dismissed(id: int);
+    callback action(id: int);
+    VerticalLayout {
+        x: parent.width - self.width - 24px;
+        y: parent.height - self.preferred-height - 24px;
+        width: ChanSize.toast-width;
+        spacing: ChanSize.toast-stack-gap;
+        for t in root.toasts: Toast {
+            data: t;
+            dismissed(id) => { root.dismissed(id); }
+            action(id) => { root.action(id); }
+        }
+    }
+}
+
+export component Alert {
+    in property <Tone> tone: info;
+    in property <string> title;
+    in property <string> text;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    accessible-description: root.text;
+    Rectangle {
+        border-radius: 16px;
+        background: ChanTone.background(root.tone);
+    }
+    HorizontalLayout {
+        padding: 14px;
+        padding-left: 16px;
+        spacing: 12px;
+        Icon {
+            source: ChanToneIcon.icon(root.tone);
+            size: ChanSize.icon-l;
+            color: ChanTone.foreground(root.tone);
+        }
+        VerticalLayout {
+            spacing: 2px;
+            Text {
+                text: root.title;
+                color: ChanTone.foreground(root.tone);
+                font-size: ChanType.body-bold-size;
+                font-weight: ChanType.body-bold-weight;
+            }
+            if root.text != "": Text {
+                text: root.text;
+                color: ChanTone.foreground(root.tone);
+                font-size: ChanType.label-size;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+
+export component Badge {
+    in property <Tone> tone: neutral;
+    in property <string> text;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    Rectangle {
+        border-radius: self.height / 2;
+        background: ChanTone.background(root.tone);
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        Text {
+            text: root.text;
+            color: ChanTone.foreground(root.tone);
+            font-size: ChanType.small-size;
+            font-weight: ChanType.label-weight;
+            accessible-role: none;
+        }
+    }
+}
+
+/** Compteur : `99+` au-delà de 99 ; `label` est lu à la place du nombre. */
+export component Counter {
+    in property <int> count;
+    in property <string> label;
+    in property <bool> muted;
+    horizontal-stretch: 0;
+    height: 22px;
+    min-width: 22px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.label;
+    Rectangle {
+        border-radius: 11px;
+        background: root.muted ? ChanTheme.active : ChanTheme.accent;
+    }
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        Text {
+            text: root.count > 99 ? "99+" : root.count;
+            color: root.muted ? ChanTheme.text-muted : ChanTheme.on-accent;
+            font-size: 12px;
+            font-weight: ChanType.title3-weight;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+/** Barre de progression ; `value` négatif = progression inconnue (va-et-vient). */
+export component ProgressBar {
+    in property <string> label;
+    in property <float> value: -1;
+    in property <bool> compact;
+    property <bool> indeterminate: root.value < 0;
+    min-width: 160px;
+    preferred-width: 280px;
+    horizontal-stretch: 1;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.indeterminate ? "" : root.value;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    VerticalLayout {
+        spacing: 6px;
+        if !root.compact: HorizontalLayout {
+            Text {
+                text: root.label;
+                color: ChanTheme.text;
+                font-size: ChanType.small-size;
+                horizontal-stretch: 1;
+                accessible-role: none;
+            }
+            if !root.indeterminate: Text {
+                text: Math.round(root.value) + " %";
+                color: ChanTheme.text-muted;
+                font-size: ChanType.small-size;
+                accessible-role: none;
+            }
+        }
+        Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: ChanTheme.active;
+            clip: true;
+            Rectangle {
+                property <float> phase: Math.mod(animation-tick() / ChanMotion.duration-loop, 1);
+                x: root.indeterminate ? (ChanTheme.reduced-motion ? 0 : (phase * 1.4 - 0.4) * parent.width) : 0;
+                width: root.indeterminate ? (ChanTheme.reduced-motion ? parent.width : parent.width * 0.4) : parent.width * Math.clamp(root.value, 0, 100) / 100;
+                border-radius: 4px;
+                background: ChanTheme.accent;
+                opacity: root.indeterminate && ChanTheme.reduced-motion ? 0.5 : 1;
+                animate width { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+            }
+        }
+    }
+}
+
+/** Bloc de chargement, purement visuel. */
+export component Skeleton inherits Rectangle {
+    border-radius: 6px;
+    background: ChanTheme.active;
+    clip: true;
+    accessible-role: none;
+    Rectangle {
+        property <float> phase: Math.mod(animation-tick() / ChanMotion.duration-loop, 1);
+        visible: !ChanTheme.reduced-motion;
+        x: (phase * 2 - 0.5) * parent.width;
+        width: parent.width / 2;
+        background: @linear-gradient(90deg, ChanTheme.active 0%, ChanTheme.sunken 50%, ChanTheme.active 100%);
+    }
+}
+
+/** Infobulle au survol, ou quand `open` est vrai (à relier au focus du déclencheur). */
+export component Tooltip {
+    in property <string> text;
+    in property <bool> open;
+    in property <bool> right;
+    property <bool> visible-now: area.has-hover || root.open;
+    HorizontalLayout { @children }
+    area := TouchArea { }
+    Rectangle {
+        x: root.right ? parent.width + 12px : (parent.width - self.width) / 2;
+        y: root.right ? (parent.height - self.height) / 2 : -self.height - 8px;
+        width: bubble.preferred-width;
+        height: bubble.preferred-height;
+        opacity: root.visible-now ? 1 : 0;
+        animate opacity { duration: ChanMotion.duration-press; easing: ChanMotion.easing-enter; }
+        border-radius: ChanRadius.field;
+        background: ChanTheme.text;
+        accessible-role: none;
+        bubble := HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-top: 7px;
+            padding-bottom: 7px;
+            Text {
+                text: root.text;
+                color: ChanTheme.background;
+                font-size: ChanType.small-size;
+                font-weight: ChanType.label-weight;
+            }
+        }
+    }
+}
+
+export component EmptyState {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> description;
+    Rectangle {
+        border-radius: ChanRadius.window;
+        border-width: 1px;
+        border-color: ChanTheme.border-strong;
+        background: ChanTheme.surface;
+    }
+    VerticalLayout {
+        padding: 32px;
+        spacing: 10px;
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 56px;
+                height: 56px;
+                border-radius: 28px;
+                background: ChanTheme.active;
+                Icon { source: root.icon; size: ChanSize.icon-xl; color: ChanTheme.text-muted; }
+            }
+        }
+        Text {
+            text: root.title;
+            color: ChanTheme.text;
+            font-size: 18px;
+            font-weight: ChanType.title3-weight;
+            horizontal-alignment: center;
+        }
+        if root.description != "": Text {
+            text: root.description;
+            color: ChanTheme.text-muted;
+            font-size: ChanType.label-size;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 6px;
+            @children
+        }
+    }
+}

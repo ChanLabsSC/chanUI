@@ -8,7 +8,10 @@
     "test": "node --test tokens/*.test.mjs",
     "galerie": "pnpm --dir packages/chanui-web dev",
     "test:web": "pnpm --dir packages/chanui-web exec vitest run && pnpm --dir packages/chanui-web exec playwright test",
-    "check:web": "pnpm --dir packages/chanui-web check"
+    "check:web": "pnpm --dir packages/chanui-web check",
+    "assets": "node scripts/sync-assets.mjs",
+    "galerie:natif": "cargo run -p chanui --example galerie",
+    "captures:natif": "cargo run -p chanui --example capture"
   },
   "devDependencies": {
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",

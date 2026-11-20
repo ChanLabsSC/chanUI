@@ -1,0 +1,136 @@
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { FocusRing, Icon, Spinner } from "common.slint";
+
+export enum ButtonVariant { primary, secondary, ghost, danger }
+export enum ControlSize { s, m, l }
+
+/** Bouton pilule. Sans `text`, c'est un bouton icône seule : `label` devient alors obligatoire. */
+export component Button {
+    in property <string> text;
+    in property <image> icon;
+    in property <string> label;
+    in property <ButtonVariant> variant: primary;
+    in property <ControlSize> size: m;
+    in property <bool> enabled: true;
+    in property <bool> loading;
+    callback clicked();
+
+    property <bool> icon-only: root.text == "";
+    property <bool> active: root.enabled && !root.loading;
+    property <bool> keyboard-focus;
+    property <bool> pressed: (touch.pressed || space-down) && root.active;
+    property <bool> space-down;
+    property <length> h: root.size == ControlSize.s ? ChanSize.control-s : root.size == ControlSize.l ? ChanSize.control-l : ChanSize.control-m;
+    property <length> pad: root.size == ControlSize.s ? 14px : root.size == ControlSize.l ? 26px : 20px;
+    property <length> font-size: root.size == ControlSize.s ? 13px : root.size == ControlSize.l ? 16px : ChanType.body-bold-size;
+    property <length> icon-size: root.size == ControlSize.s ? ChanSize.icon-s : root.size == ControlSize.l ? ChanSize.icon-l : ChanSize.icon-m;
+
+    property <color> bg: root.variant == ButtonVariant.secondary ? ChanTheme.surface : root.variant == ButtonVariant.ghost ? transparent : root.variant == ButtonVariant.danger ? ChanTheme.danger : ChanTheme.accent;
+    property <color> bg-hover: root.variant == ButtonVariant.secondary || root.variant == ButtonVariant.ghost ? ChanTheme.active : root.variant == ButtonVariant.danger ? ChanTheme.danger-hover : ChanTheme.accent-hover;
+    property <color> fg: root.variant == ButtonVariant.secondary || root.variant == ButtonVariant.ghost ? ChanTheme.text : root.variant == ButtonVariant.danger ? ChanTheme.on-danger : ChanTheme.on-accent;
+    property <color> halo: root.variant == ButtonVariant.danger ? ChanTheme.error-background : root.variant == ButtonVariant.primary ? ChanTheme.accent-soft : ChanTheme.active;
+
+    function activate() {
+        if root.active { root.clicked(); }
+    }
+
+    accessible-role: button;
+    accessible-label: root.icon-only ? root.label : root.text;
+    accessible-enabled: root.active;
+    accessible-action-default => { root.activate(); }
+    forward-focus: fs;
+
+    height: root.h;
+    min-width: root.icon-only ? root.h : content.min-width;
+    preferred-width: root.icon-only ? root.h : content.preferred-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+
+    // Halo d'appui : apparaît vite, s'efface lentement.
+    Rectangle {
+        x: -8px;
+        y: -8px;
+        width: parent.width + 16px;
+        height: parent.height + 16px;
+        border-radius: self.height / 2;
+        background: root.halo;
+        opacity: root.pressed ? 1 : 0;
+        animate opacity {
+            duration: root.pressed ? ChanMotion.duration-press : ChanMotion.duration-slow;
+            easing: ChanMotion.easing-soft;
+        }
+    }
+
+    body := Rectangle {
+        border-radius: self.height / 2;
+        background: root.pressed ? root.bg-hover.darker(12%) : touch.has-hover && root.active ? root.bg-hover : root.bg;
+        border-width: root.variant == ButtonVariant.secondary ? 1px : 0;
+        border-color: ChanTheme.border-strong;
+        opacity: root.enabled ? 1 : 0.45;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-scale-x: root.pressed ? ChanMotion.rules-press-scale : 1;
+        transform-scale-y: self.transform-scale-x;
+        animate background, transform-scale-x {
+            duration: root.pressed ? ChanMotion.duration-press : ChanMotion.duration-slow;
+            easing: ChanMotion.easing-soft;
+        }
+
+        content := HorizontalLayout {
+            padding-left: root.icon-only ? 0 : root.pad;
+            padding-right: self.padding-left;
+            spacing: 8px;
+            alignment: center;
+            if root.loading: Spinner {
+                y: (parent.height - self.height) / 2;
+                size: root.icon-size;
+                color: root.fg;
+            }
+            if !root.loading && root.icon.width > 0: Icon {
+                y: (parent.height - self.height) / 2;
+                source: root.icon;
+                size: root.icon-size;
+                color: root.fg;
+            }
+            if !root.icon-only: Text {
+                text: root.text;
+                color: root.fg;
+                font-family: ChanType.body-bold-family;
+                font-size: root.font-size;
+                font-weight: ChanType.body-bold-weight;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    FocusRing {
+        shown: root.keyboard-focus && fs.has-focus;
+        radius: root.height / 2;
+    }
+
+    touch := TouchArea {
+        enabled: root.active;
+        mouse-cursor: root.active ? pointer : not-allowed;
+        clicked => { root.activate(); }
+    }
+
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        focus-changed-event(reason) => {
+            root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation;
+        }
+        key-pressed(event) => {
+            if event.text == Key.Return { root.activate(); return accept; }
+            if event.text == Key.Space { root.space-down = true; return accept; }
+            reject
+        }
+        key-released(event) => {
+            if event.text == Key.Space && root.space-down {
+                root.space-down = false;
+                root.activate();
+                return accept;
+            }
+            reject
+        }
+    }
+}
