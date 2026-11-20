@@ -7,6 +7,7 @@ use slint::{ComponentHandle, Model, SharedString, VecModel};
 slint::include_modules!();
 include!("shared/uploads.rs");
 include!("shared/data.rs");
+include!("shared/inputs.rs");
 
 const COMMANDS: [(&str, &str, &str); 4] = [
     ("Nouveau déploiement", "Deploy", "Actions"),
@@ -126,6 +127,7 @@ fn main() -> Result<(), slint::PlatformError> {
 
     wire_uploads(&galerie);
     wire_data(&galerie);
+    wire_inputs(&galerie);
     galerie.run()
 }
 

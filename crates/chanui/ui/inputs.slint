@@ -1,0 +1,914 @@
+// Saisies : date (jour ou plage), heure, étapes, curseurs, étiquettes, liste réordonnable.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon } from "common.slint";
+import { FieldFrame, FieldBox } from "fields.slint";
+
+/** Date sans heure. `month` de 1 à 12. */
+export struct ChanDate {
+    year: int,
+    month: int,
+    day: int,
+}
+
+/** Calcul de dates, sans dépendance : semaines du lundi au dimanche. */
+export global ChanCalendar {
+    public pure function days-in-month(y: int, m: int) -> int {
+        if m == 2 {
+            return (Math.mod(y, 4) == 0 && Math.mod(y, 100) != 0) || Math.mod(y, 400) == 0 ? 29 : 28;
+        }
+        if m == 4 || m == 6 || m == 9 || m == 11 { return 30; }
+        return 31;
+    }
+    /** Jour de la semaine, 0 = lundi (méthode de Sakamoto). */
+    public pure function weekday(y: int, m: int, d: int) -> int {
+        let yy = m < 3 ? y - 1 : y;
+        let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4][m - 1];
+        let sunday-first = Math.mod(yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) + t + d, 7);
+        return Math.mod(sunday-first + 6, 7);
+    }
+    /** Clé triable AAAAMMJJ. */
+    public pure function key(d: ChanDate) -> int {
+        return d.year * 10000 + d.month * 100 + d.day;
+    }
+    /** Décale de `n` jours ; |n| ≤ 28. */
+    public pure function add-days(d: ChanDate, n: int) -> ChanDate {
+        let day = d.day + n;
+        let dim = self.days-in-month(d.year, d.month);
+        if day > dim {
+            return { year: d.month == 12 ? d.year + 1 : d.year, month: d.month == 12 ? 1 : d.month + 1, day: day - dim };
+        }
+        if day < 1 {
+            let pm = d.month == 1 ? 12 : d.month - 1;
+            let py = d.month == 1 ? d.year - 1 : d.year;
+            return { year: py, month: pm, day: day + self.days-in-month(py, pm) };
+        }
+        return { year: d.year, month: d.month, day: day };
+    }
+    /** Même jour `n` mois plus tard, ramené au dernier jour du mois s'il n'existe pas. */
+    public pure function add-months(d: ChanDate, n: int) -> ChanDate {
+        let total = d.year * 12 + d.month - 1 + n;
+        let y = Math.floor(total / 12);
+        let m = Math.mod(total, 12) + 1;
+        return { year: y, month: m, day: Math.min(d.day, self.days-in-month(y, m)) };
+    }
+    public pure function month-name(m: int) -> string {
+        return [@tr("janvier"), @tr("février"), @tr("mars"), @tr("avril"), @tr("mai"), @tr("juin"), @tr("juillet"), @tr("août"),
+            @tr("septembre"), @tr("octobre"), @tr("novembre"), @tr("décembre")][m - 1];
+    }
+    public pure function month-short(m: int) -> string {
+        return [@tr("janv."), @tr("févr."), @tr("mars"), @tr("avr."), @tr("mai"), @tr("juin"), @tr("juil."), @tr("août"),
+            @tr("sept."), @tr("oct."), @tr("nov."), @tr("déc.")][m - 1];
+    }
+    public pure function weekday-name(w: int) -> string {
+        return [@tr("lundi"), @tr("mardi"), @tr("mercredi"), @tr("jeudi"), @tr("vendredi"), @tr("samedi"), @tr("dimanche")][w];
+    }
+    /** « 20 nov. 2026 » */
+    public pure function short(d: ChanDate) -> string {
+        return d.day + " " + self.month-short(d.month) + " " + d.year;
+    }
+    /** « vendredi 20 novembre 2026 » */
+    public pure function long(d: ChanDate) -> string {
+        return self.weekday-name(self.weekday(d.year, d.month, d.day)) + " " + d.day + " " + self.month-name(d.month) + " " + d.year;
+    }
+}
+
+/** Bouton rond de navigation (mois précédent, suivant). */
+component NavButton {
+    in property <image> icon;
+    in property <string> label;
+    callback clicked();
+    width: ChanSize.touch-min;
+    height: ChanSize.touch-min;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: self.height / 2;
+        background: area.has-hover ? ChanTheme.active : transparent;
+        Icon { source: root.icon; color: ChanTheme.text; }
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/** Champ de date : un jour, ou une plage avec `range`. Le calendrier se pilote au clavier
+ *  (flèches, Page précédente/suivante pour les mois, Début/Fin pour la semaine, Entrée, Échap). */
+export component DatePicker {
+    in property <string> label;
+    in property <string> help;
+    in property <bool> range;
+    in property <ChanDate> today: { year: 2026, month: 1, day: 1 };
+    in-out property <ChanDate> value;
+    in-out property <bool> has-value;
+    in-out property <ChanDate> range-start;
+    in-out property <ChanDate> range-end;
+    in-out property <bool> has-range;
+    callback changed();
+    forward-focus: trigger-fs;
+    horizontal-stretch: 1;
+    min-width: 200px;
+    preferred-width: 280px;
+
+    property <bool> open: popup.is-open;
+    property <bool> shown;
+    property <bool> closing;
+    property <bool> keyboard-focus;
+    property <ChanDate> cursor;
+    property <bool> pending;
+    property <ChanDate> pending-start;
+    property <int> offset: ChanCalendar.weekday(root.cursor.year, root.cursor.month, 1);
+    property <int> dim: ChanCalendar.days-in-month(root.cursor.year, root.cursor.month);
+    property <int> rows: Math.ceil((root.offset + root.dim) / 7);
+    property <length> cell: ChanSize.calendar-cell;
+    property <string> shown-text: root.range
+        ? (root.has-range ? ChanCalendar.short(root.range-start) + " → " + ChanCalendar.short(root.range-end) : "")
+        : (root.has-value ? ChanCalendar.short(root.value) : "");
+
+    function show() {
+        root.cursor = root.range ? (root.has-range ? root.range-start : root.today) : (root.has-value ? root.value : root.today);
+        root.pending = false;
+        root.shown = false;
+        popup.show();
+    }
+    function close() {
+        root.closing = true;
+    }
+    function choose(d: ChanDate) {
+        if !root.range {
+            root.value = d;
+            root.has-value = true;
+            root.changed();
+            root.close();
+        } else if !root.pending {
+            root.pending-start = d;
+            root.pending = true;
+        } else {
+            let a = ChanCalendar.key(d) < ChanCalendar.key(root.pending-start);
+            root.range-start = a ? d : root.pending-start;
+            root.range-end = a ? root.pending-start : d;
+            root.has-range = true;
+            root.pending = false;
+            root.changed();
+            root.close();
+        }
+    }
+    pure function is-edge(k: int) -> bool {
+        return root.pending ? k == ChanCalendar.key(root.pending-start)
+            : root.range ? root.has-range && (k == ChanCalendar.key(root.range-start) || k == ChanCalendar.key(root.range-end))
+            : root.has-value && k == ChanCalendar.key(root.value);
+    }
+    pure function is-between(k: int) -> bool {
+        if !root.range { return false; }
+        if root.pending {
+            let a = ChanCalendar.key(root.pending-start);
+            let b = ChanCalendar.key(root.cursor);
+            return k >= Math.min(a, b) && k <= Math.max(a, b);
+        }
+        return root.has-range && k >= ChanCalendar.key(root.range-start) && k <= ChanCalendar.key(root.range-end);
+    }
+
+    FieldFrame {
+        label: root.label;
+        help: root.help;
+        box := FieldBox {
+            height: ChanSize.control-m;
+            focused: trigger-fs.has-focus || root.open;
+            hovered: area.has-hover;
+            accessible-role: button;
+            accessible-label: root.label;
+            accessible-value: root.shown-text;
+            accessible-expandable: true;
+            accessible-expanded: root.open;
+            accessible-action-default => { root.show(); }
+            Text {
+                x: 14px;
+                width: parent.width - 54px;
+                text: root.shown-text != "" ? root.shown-text : root.range ? @tr("Choisir une période") : @tr("Choisir une date");
+                color: root.shown-text != "" ? ChanTheme.text : ChanTheme.text-muted;
+                font-size: ChanType.body-size;
+                vertical-alignment: center;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Icon { x: parent.width - 32px; source: ChanIcons.calendar; color: ChanTheme.text-muted; }
+            area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { trigger-fs.focus(); root.show(); }
+            }
+            trigger-fs := FocusScope {
+                focus-on-click: false;
+                focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+                key-pressed(event) => {
+                    if event.text == Key.Return || event.text == Key.Space || event.text == Key.DownArrow { root.show(); return accept; }
+                    reject
+                }
+            }
+            popup := PopupWindow {
+                x: 0;
+                y: parent.height + 6px;
+                width: 7 * root.cell + 24px;
+                height: card.height;
+                close-policy: close-on-click-outside;
+                Timer { interval: 1ms; running: !root.shown && !root.closing; triggered => { root.shown = true; grid-fs.focus(); } }
+                Timer {
+                    interval: Math.max(ChanMotion.duration-press, 1ms);
+                    running: root.closing;
+                    triggered => {
+                        root.closing = false;
+                        root.shown = false;
+                        popup.close();
+                        trigger-fs.focus();
+                    }
+                }
+                card := Rectangle {
+                    property <bool> visible-now: root.shown && !root.closing;
+                    opacity: self.visible-now ? 1 : 0;
+                    y: self.visible-now ? 0 : -4px;
+                    animate opacity, y {
+                        duration: self.visible-now ? ChanMotion.duration-base : ChanMotion.duration-press;
+                        easing: self.visible-now ? ChanMotion.easing-enter : ChanMotion.easing-exit;
+                    }
+                    height: cal.preferred-height;
+                    border-radius: ChanRadius.card;
+                    border-width: 1px;
+                    border-color: ChanTheme.border;
+                    background: ChanTheme.surface;
+                    drop-shadow-offset-y: ChanTheme.shadow-popover-y;
+                    drop-shadow-blur: ChanTheme.shadow-popover-blur;
+                    drop-shadow-color: ChanTheme.shadow-popover-color;
+                    cal := VerticalLayout {
+                        padding: 12px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            NavButton {
+                                icon: ChanIcons.chevron-left;
+                                label: @tr("Mois précédent");
+                                clicked => { root.cursor = ChanCalendar.add-months(root.cursor, -1); }
+                            }
+                            Text {
+                                text: ChanCalendar.month-name(root.cursor.month) + " " + root.cursor.year;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                color: ChanTheme.text;
+                                font-size: ChanType.body-bold-size;
+                                font-weight: ChanType.body-bold-weight;
+                            }
+                            NavButton {
+                                icon: ChanIcons.chevron-right;
+                                label: @tr("Mois suivant");
+                                clicked => { root.cursor = ChanCalendar.add-months(root.cursor, 1); }
+                            }
+                        }
+                        HorizontalLayout {
+                            height: 32px;
+                            for w in [@tr("L"), @tr("M"), @tr("M"), @tr("J"), @tr("V"), @tr("S"), @tr("D")]: Text {
+                                width: root.cell;
+                                text: w;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                color: ChanTheme.text-muted;
+                                font-size: ChanType.small-size;
+                                font-weight: ChanType.title3-weight;
+                                accessible-role: none;
+                            }
+                        }
+                        grid := Rectangle {
+                            height: root.rows * root.cell;
+                            for i in root.rows * 7: day := Rectangle {
+                                property <int> d: i - root.offset + 1;
+                                property <bool> valid: self.d >= 1 && self.d <= root.dim;
+                                property <ChanDate> date: { year: root.cursor.year, month: root.cursor.month, day: self.d };
+                                property <int> k: ChanCalendar.key(self.date);
+                                property <bool> edge: self.valid && root.is-edge(self.k);
+                                property <bool> between: self.valid && !self.edge && root.is-between(self.k);
+                                property <bool> today: self.k == ChanCalendar.key(root.today);
+                                property <bool> focused: self.valid && self.d == root.cursor.day;
+                                x: Math.mod(i, 7) * root.cell;
+                                y: Math.floor(i / 7) * root.cell;
+                                width: root.cell;
+                                height: root.cell;
+                                // Les jours entre les bornes forment une bande continue.
+                                Rectangle {
+                                    visible: parent.between;
+                                    background: ChanTheme.accent-soft;
+                                }
+                                if self.valid: Rectangle {
+                                    border-radius: self.height / 2;
+                                    background: day.edge ? ChanTheme.accent : cell-area.has-hover && !day.between ? ChanTheme.active : transparent;
+                                    border-width: day.today && !day.edge ? 1px : 0;
+                                    border-color: ChanTheme.border-strong;
+                                    accessible-role: button;
+                                    accessible-label: ChanCalendar.long(day.date);
+                                    accessible-item-selected: day.edge;
+                                    accessible-action-default => { root.choose(day.date); }
+                                    Text {
+                                        text: day.d;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        color: day.edge ? ChanTheme.on-accent : day.between ? ChanTheme.accent-text : ChanTheme.text;
+                                        font-size: ChanType.label-size;
+                                        font-weight: day.today ? ChanType.title3-weight : ChanType.label-weight;
+                                        accessible-role: none;
+                                    }
+                                    FocusRing { shown: day.focused && grid-fs.has-focus; radius: self.height / 2; }
+                                    cell-area := TouchArea {
+                                        mouse-cursor: pointer;
+                                        changed has-hover => {
+                                            if self.has-hover && root.pending { root.cursor = day.date; }
+                                        }
+                                        clicked => {
+                                            root.cursor = day.date;
+                                            root.choose(day.date);
+                                        }
+                                    }
+                                }
+                            }
+                            grid-fs := FocusScope {
+                                key-pressed(event) => {
+                                    let wd = ChanCalendar.weekday(root.cursor.year, root.cursor.month, root.cursor.day);
+                                    if event.text == Key.LeftArrow { root.cursor = ChanCalendar.add-days(root.cursor, -1); return accept; }
+                                    if event.text == Key.RightArrow { root.cursor = ChanCalendar.add-days(root.cursor, 1); return accept; }
+                                    if event.text == Key.UpArrow { root.cursor = ChanCalendar.add-days(root.cursor, -7); return accept; }
+                                    if event.text == Key.DownArrow { root.cursor = ChanCalendar.add-days(root.cursor, 7); return accept; }
+                                    if event.text == Key.Home { root.cursor = ChanCalendar.add-days(root.cursor, -wd); return accept; }
+                                    if event.text == Key.End { root.cursor = ChanCalendar.add-days(root.cursor, 6 - wd); return accept; }
+                                    if event.text == Key.PageUp { root.cursor = ChanCalendar.add-months(root.cursor, event.modifiers.shift ? -12 : -1); return accept; }
+                                    if event.text == Key.PageDown { root.cursor = ChanCalendar.add-months(root.cursor, event.modifiers.shift ? 12 : 1); return accept; }
+                                    if event.text == Key.Return || event.text == Key.Space { root.choose(root.cursor); return accept; }
+                                    if event.text == Key.Escape { root.close(); return accept; }
+                                    reject
+                                }
+                            }
+                        }
+                        if root.range: Text {
+                            text: root.pending ? @tr("Choisis le dernier jour") : @tr("Choisis le premier jour");
+                            horizontal-alignment: center;
+                            color: ChanTheme.text-muted;
+                            font-size: ChanType.small-size;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    FocusRing {
+        y: box.y;
+        height: box.height;
+        shown: root.keyboard-focus && trigger-fs.has-focus && !root.open;
+        radius: ChanRadius.input;
+    }
+}
+
+/** Case d'heure ou de minutes : flèches, Page précédente/suivante, Début/Fin, chiffres. */
+component TimePart {
+    in property <string> label;
+    in property <int> max;
+    in property <int> step: 1;
+    in-out property <int> value;
+    callback filled();
+    out property <bool> has-focus: fs.has-focus;
+    property <string> typed;
+    function set(v: int) {
+        root.value = Math.mod(Math.mod(v, root.max + 1) + root.max + 1, root.max + 1);
+    }
+    width: digits.preferred-width + 12px;
+    height: 32px;
+    forward-focus: fs;
+    accessible-role: spinbox;
+    accessible-label: root.label;
+    accessible-value: root.value;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: root.max;
+    accessible-action-increment => { root.set(root.value + root.step); }
+    accessible-action-decrement => { root.set(root.value - root.step); }
+    Rectangle {
+        border-radius: 8px;
+        background: fs.has-focus ? ChanTheme.accent : transparent;
+    }
+    digits := Text {
+        text: (root.value < 10 ? "0" : "") + root.value;
+        color: fs.has-focus ? ChanTheme.on-accent : ChanTheme.text;
+        font-size: ChanType.body-size;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    TouchArea { mouse-cursor: text; clicked => { fs.focus(); } }
+    fs := FocusScope {
+        focus-changed-event => { root.typed = ""; }
+        key-pressed(event) => {
+            if event.text == Key.UpArrow { root.set(root.value + root.step); return accept; }
+            if event.text == Key.DownArrow { root.set(root.value - root.step); return accept; }
+            if event.text == Key.PageUp { root.set(root.value + root.step * 3); return accept; }
+            if event.text == Key.PageDown { root.set(root.value - root.step * 3); return accept; }
+            if event.text == Key.Home { root.value = 0; return accept; }
+            if event.text == Key.End { root.value = root.max; return accept; }
+            // Deux chiffres tapés à la suite remplissent la case et passent à la suivante.
+            if event.text.character-count == 1 && event.text.is-float() && event.text != "." && event.text != "-" && event.text != "+" {
+                root.typed = (root.typed.character-count >= 2 ? "" : root.typed) + event.text;
+                root.value = Math.min(root.max, root.typed.to-float());
+                if root.typed.character-count == 2 { root.typed = ""; root.filled(); }
+                return accept;
+            }
+            reject
+        }
+    }
+}
+
+/** Champ d'heure sur 24 h, en deux cases. */
+export component TimeField {
+    in property <string> label;
+    in property <string> help;
+    in property <int> minute-step: 5;
+    in-out property <int> hours: 9;
+    in-out property <int> minutes: 0;
+    horizontal-stretch: 1;
+    min-width: 160px;
+    FieldFrame {
+        label: root.label;
+        help: root.help;
+        FieldBox {
+            height: ChanSize.control-m;
+            focused: h.has-focus || m.has-focus;
+            accessible-role: groupbox;
+            accessible-label: root.label;
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 14px;
+                spacing: 2px;
+                alignment: start;
+                VerticalLayout {
+                    alignment: center;
+                    h := TimePart {
+                        label: @tr("Heures");
+                        max: 23;
+                        value <=> root.hours;
+                        filled => { m.focus(); }
+                    }
+                }
+                Text { text: ":"; color: ChanTheme.text; vertical-alignment: center; accessible-role: none; }
+                VerticalLayout {
+                    alignment: center;
+                    m := TimePart {
+                        label: @tr("Minutes");
+                        max: 59;
+                        step: root.minute-step;
+                        value <=> root.minutes;
+                    }
+                }
+            }
+            Icon { x: parent.width - 32px; source: ChanIcons.clock; color: ChanTheme.text-muted; }
+        }
+    }
+}
+
+export struct StepEntry {
+    label: string,
+    description: string,
+}
+
+/** Étapes d'un parcours : terminées (coche), en cours (anneau doux), à venir. */
+export component Stepper {
+    in property <string> label;
+    in property <[StepEntry]> steps;
+    in property <int> current;
+    accessible-role: list;
+    accessible-label: root.label;
+    HorizontalLayout {
+        for step[i] in root.steps: item := Rectangle {
+            property <bool> done: i < root.current;
+            property <bool> now: i == root.current;
+            height: col.preferred-height;
+            accessible-role: list-item;
+            accessible-label: @tr("Étape {} sur {}", i + 1, root.steps.length) + (self.done ? ", " + @tr("terminée") : "") + " : " + step.label;
+            accessible-item-selected: self.now;
+            // Trait vers l'étape suivante, plein quand celle-ci est terminée.
+            if i < root.steps.length - 1: Rectangle {
+                x: parent.width / 2 + 26px;
+                y: 17px;
+                width: parent.width - 52px;
+                height: 2px;
+                background: item.done ? ChanTheme.accent : ChanTheme.border-strong;
+                animate background { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+            }
+            col := VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 18px;
+                        border-width: 2px;
+                        border-color: item.done || item.now ? ChanTheme.accent : ChanTheme.border-strong;
+                        background: item.done ? ChanTheme.accent : ChanTheme.surface;
+                        animate background, border-color { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+                        // Anneau doux autour de l'étape en cours.
+                        Rectangle {
+                            x: -6px;
+                            y: -6px;
+                            width: parent.width + 12px;
+                            height: parent.height + 12px;
+                            border-radius: self.height / 2;
+                            border-width: 4px;
+                            border-color: ChanTheme.accent-soft;
+                            visible: item.now;
+                        }
+                        if item.done: Icon { source: ChanIcons.check; size: ChanSize.icon-s; color: ChanTheme.on-accent; }
+                        if !item.done: Text {
+                            text: i + 1;
+                            color: item.now ? ChanTheme.accent-text : ChanTheme.text-muted;
+                            font-size: ChanType.label-size;
+                            font-weight: ChanType.title3-weight;
+                            accessible-role: none;
+                        }
+                    }
+                }
+                Text {
+                    text: step.label;
+                    horizontal-alignment: center;
+                    color: item.done || item.now ? ChanTheme.text : ChanTheme.text-muted;
+                    font-size: ChanType.label-size;
+                    font-weight: item.now ? ChanType.title3-weight : ChanType.label-weight;
+                    accessible-role: none;
+                }
+                if step.description != "": Text {
+                    text: step.description;
+                    horizontal-alignment: center;
+                    color: ChanTheme.text-muted;
+                    font-size: ChanType.small-size;
+                    accessible-role: none;
+                }
+            }
+        }
+    }
+}
+
+/** Poignée d'un curseur : vrai curseur accessible, flèches, Page précédente/suivante, Début, Fin. */
+component Thumb {
+    in property <string> label;
+    in property <string> value-text;
+    in property <float> value;
+    in property <float> minimum;
+    in property <float> maximum;
+    in property <bool> active;
+    callback step-by(delta: int);
+    callback to-edge(end: bool);
+    width: 22px;
+    height: 22px;
+    forward-focus: fs;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value-text;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-action-increment => { root.step-by(1); }
+    accessible-action-decrement => { root.step-by(-1); }
+    property <bool> keyboard-focus;
+    Rectangle {
+        border-radius: self.height / 2;
+        border-width: 3px;
+        border-color: ChanTheme.accent;
+        background: ChanTheme.surface;
+        drop-shadow-offset-y: 1px;
+        drop-shadow-blur: 2px;
+        drop-shadow-color: ChanTheme.shadow-popover-color;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-scale-x: root.active ? 1.15 : 1;
+        transform-scale-y: self.transform-scale-x;
+        animate transform-scale-x { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+    }
+    FocusRing { shown: root.keyboard-focus && fs.has-focus; radius: root.height / 2; }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if event.text == Key.RightArrow || event.text == Key.UpArrow { root.step-by(1); return accept; }
+            if event.text == Key.LeftArrow || event.text == Key.DownArrow { root.step-by(-1); return accept; }
+            if event.text == Key.PageUp { root.step-by(10); return accept; }
+            if event.text == Key.PageDown { root.step-by(-10); return accept; }
+            if event.text == Key.Home { root.to-edge(false); return accept; }
+            if event.text == Key.End { root.to-edge(true); return accept; }
+            reject
+        }
+    }
+}
+
+/** Curseur simple, à deux poignées (`range`) ou par paliers (`ticks`).
+ *  `labels` : texte de chaque palier (sinon la valeur suivie de `unit`). */
+export component Slider {
+    in property <string> label;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <float> step: 1;
+    in property <bool> range;
+    in property <bool> ticks;
+    in property <string> unit;
+    in property <[string]> labels;
+    in-out property <float> value;
+    in-out property <float> low;
+    in-out property <float> high: 100;
+    horizontal-stretch: 1;
+    min-width: 200px;
+
+    property <int> dragging: -1;
+    pure function snap(v: float) -> float {
+        return Math.round((Math.clamp(v, root.minimum, root.maximum) - root.minimum) / root.step) * root.step + root.minimum;
+    }
+    pure function text-of(v: float) -> string {
+        return root.labels.length > 0 ? root.labels[Math.round((v - root.minimum) / root.step)] : v + root.unit;
+    }
+    pure function ratio(v: float) -> float {
+        return (v - root.minimum) / (root.maximum - root.minimum);
+    }
+    function set(i: int, v: float) {
+        if !root.range { root.value = root.snap(v); }
+        // Les deux poignées ne se croisent pas.
+        else if i == 0 { root.low = Math.min(root.snap(v), root.high); }
+        else { root.high = Math.max(root.snap(v), root.low); }
+    }
+    // Un dixième de l'étendue, arrondi au palier, pour Page précédente/suivante.
+    property <float> big: Math.max(root.step, Math.round((root.maximum - root.minimum) / 10 / root.step) * root.step);
+
+    VerticalLayout {
+        spacing: 4px;
+        HorizontalLayout {
+            Text { text: root.label; color: ChanTheme.text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; accessible-role: none; }
+            Text {
+                text: root.range ? root.text-of(root.low) + " – " + root.text-of(root.high) : root.text-of(root.value);
+                horizontal-alignment: right;
+                color: ChanTheme.text-muted;
+                font-family: ChanType.mono-family;
+                font-size: 13px;
+                accessible-role: none;
+            }
+        }
+        track := Rectangle {
+            // Zone de prise de 44 px pour une piste de 6 px ; 11 px de marge pour que la poignée tienne aux bouts.
+            height: ChanSize.touch-min;
+            property <length> usable: self.width - 22px;
+            Rectangle {
+                y: (parent.height - self.height) / 2;
+                height: 6px;
+                border-radius: 3px;
+                background: ChanTheme.active;
+            }
+            Rectangle {
+                x: 11px + (root.range ? root.ratio(root.low) * parent.usable : -11px);
+                width: (root.range ? (root.ratio(root.high) - root.ratio(root.low)) * parent.usable : root.ratio(root.value) * parent.usable + 11px);
+                y: (parent.height - self.height) / 2;
+                height: 6px;
+                border-radius: 3px;
+                background: ChanTheme.accent;
+            }
+            if root.ticks: Rectangle {
+                for k in Math.round((root.maximum - root.minimum) / root.step) + 1: Rectangle {
+                    property <float> v: root.minimum + k * root.step;
+                    x: 11px + root.ratio(self.v) * track.usable - 2px;
+                    y: (track.height - 4px) / 2;
+                    width: 4px;
+                    height: 4px;
+                    border-radius: 2px;
+                    background: self.v <= (root.range ? root.high : root.value) && self.v >= (root.range ? root.low : root.minimum) ? ChanTheme.on-accent : ChanTheme.border-strong;
+                }
+            }
+            area := TouchArea {
+                mouse-cursor: pointer;
+                function at() -> float {
+                    return root.minimum + Math.clamp((self.mouse-x - 11px) / track.usable, 0, 1) * (root.maximum - root.minimum);
+                }
+                pointer-event(event) => {
+                    if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                        let v = self.at();
+                        // Poignée la plus proche ; à égalité, celle du côté du clic.
+                        root.dragging = root.range && (v > root.high || Math.abs(v - root.high) < Math.abs(v - root.low)) ? 1 : 0;
+                        root.set(root.dragging, v);
+                        if root.dragging == 0 { t0.focus(); } else { t1.focus(); }
+                    }
+                    if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel { root.dragging = -1; }
+                }
+                moved => { if self.pressed && root.dragging >= 0 { root.set(root.dragging, self.at()); } }
+            }
+            t0 := Thumb {
+                property <float> v: root.range ? root.low : root.value;
+                x: root.ratio(self.v) * track.usable;
+                y: (track.height - self.height) / 2;
+                label: root.range ? root.label + " (min)" : root.label;
+                value: self.v;
+                value-text: root.text-of(self.v);
+                minimum: root.minimum;
+                maximum: root.maximum;
+                active: root.dragging == 0;
+                step-by(d) => { root.set(0, self.v + (d == 10 || d == -10 ? d / 10 * root.big : d * root.step)); }
+                to-edge(end) => { root.set(0, end ? root.maximum : root.minimum); }
+            }
+            t1 := Thumb {
+                visible: root.range;
+                x: root.ratio(root.high) * track.usable;
+                y: (track.height - self.height) / 2;
+                label: root.label + " (max)";
+                value: root.high;
+                value-text: root.text-of(root.high);
+                minimum: root.minimum;
+                maximum: root.maximum;
+                active: root.dragging == 1;
+                step-by(d) => { root.set(1, root.high + (d == 10 || d == -10 ? d / 10 * root.big : d * root.step)); }
+                to-edge(end) => { root.set(1, end ? root.maximum : root.minimum); }
+            }
+        }
+    }
+}
+
+/** Champ d'étiquettes. L'app tient la liste : `added` et `removed` lui demandent de la changer.
+ *  Entrée valide, Retour arrière sur un champ vide retire la dernière. */
+export component TagInput {
+    in property <string> label;
+    in property <string> help;
+    in property <string> placeholder;
+    in property <[string]> tags;
+    callback added(name: string);
+    callback removed(index: int);
+    horizontal-stretch: 1;
+    FieldFrame {
+        label: root.label;
+        help: root.help;
+        FieldBox {
+            height: ChanSize.control-m;
+            focused: input.has-focus;
+            hovered: box-area.has-hover;
+            box-area := TouchArea { mouse-cursor: text; clicked => { input.focus(); } }
+            // shortcut: une seule ligne d'étiquettes ; passer à une mise en page qui va à la ligne si les listes s'allongent.
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 8px;
+                spacing: 6px;
+                for tag[i] in root.tags: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 32px;
+                        width: chip.preferred-width;
+                        border-radius: 16px;
+                        background: ChanTheme.accent-soft;
+                        accessible-role: list-item;
+                        accessible-label: tag;
+                        chip := HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 2px;
+                            spacing: 2px;
+                            Text { text: tag; color: ChanTheme.accent-text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; vertical-alignment: center; accessible-role: none; }
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 28px;
+                                    height: 28px;
+                                    border-radius: 14px;
+                                    background: x-area.has-hover ? ChanTheme.surface : transparent;
+                                    accessible-role: button;
+                                    accessible-label: @tr("Retirer {}", tag);
+                                    accessible-action-default => { root.removed(i); }
+                                    Icon { source: ChanIcons.x; size: 14px; color: ChanTheme.accent-text; }
+                                    x-area := TouchArea { mouse-cursor: pointer; clicked => { root.removed(i); input.focus(); } }
+                                }
+                            }
+                        }
+                    }
+                }
+                keys := FocusScope {
+                    capture-key-pressed(event) => {
+                        if event.text == Key.Backspace && input.text == "" && root.tags.length > 0 {
+                            root.removed(root.tags.length - 1);
+                            return accept;
+                        }
+                        reject
+                    }
+                    input := TextInput {
+                        x: 0;
+                        width: parent.width;
+                        accessible-label: root.label;
+                        accessible-placeholder-text: root.placeholder;
+                        color: ChanTheme.text;
+                        font-size: ChanType.body-size;
+                        vertical-alignment: center;
+                        single-line: true;
+                        accepted => {
+                            if self.text != "" {
+                                root.added(self.text);
+                                self.text = "";
+                            }
+                        }
+                    }
+                    if input.text == "": Text {
+                        x: 0;
+                        width: parent.width;
+                        text: root.placeholder;
+                        color: ChanTheme.text-muted;
+                        font-size: ChanType.body-size;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Liste réordonnable. L'app tient l'ordre : `moved(from, to)` lui demande de déplacer une ligne.
+ *  Souris : glisser la poignée. Clavier : Espace saisit, flèches déplacent, Espace pose, Échap annule. */
+export component SortableList {
+    in property <string> label;
+    in property <[string]> items;
+    callback moved(from: int, to: int);
+    property <length> row-height: 56px;
+    property <length> pitch: root.row-height + 8px;
+    property <int> current;
+    property <bool> grabbed;
+    property <int> grab-from;
+    property <bool> keyboard-focus;
+    // Glisser : index tenu, décalage vertical et place visée.
+    property <int> dragging: -1;
+    property <length> offset;
+    property <int> target: root.dragging < 0 ? -1 : Math.clamp(root.dragging + Math.round(root.offset / root.pitch), 0, root.items.length - 1);
+    pure function shift(i: int) -> length {
+        if root.dragging < 0 { return 0; }
+        if i > root.dragging && i <= root.target { return -root.pitch; }
+        if i < root.dragging && i >= root.target { return root.pitch; }
+        return 0;
+    }
+    function move-to(to: int) {
+        if to >= 0 && to < root.items.length && to != root.current {
+            root.moved(root.current, to);
+            root.current = to;
+        }
+    }
+    accessible-role: list;
+    accessible-label: root.label;
+    accessible-description: @tr("Espace pour saisir, flèches pour déplacer, Espace pour poser, Échap pour annuler.");
+    height: root.items.length * root.pitch - 8px;
+    forward-focus: fs;
+    // Un seul FocusScope pour toute la liste : le focus survit aux changements d'ordre.
+    fs := FocusScope {
+        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; if !self.has-focus && root.grabbed { root.move-to(root.grab-from); root.grabbed = false; } }
+        key-pressed(event) => {
+            if event.text == Key.Space || event.text == Key.Return { root.grabbed = !root.grabbed; root.grab-from = root.current; return accept; }
+            if event.text == Key.DownArrow { if root.grabbed { root.move-to(root.current + 1); } else { root.current = Math.min(root.items.length - 1, root.current + 1); } return accept; }
+            if event.text == Key.UpArrow { if root.grabbed { root.move-to(root.current - 1); } else { root.current = Math.max(0, root.current - 1); } return accept; }
+            if event.text == Key.Escape && root.grabbed { root.move-to(root.grab-from); root.grabbed = false; return accept; }
+            reject
+        }
+    }
+    for item[i] in root.items: Rectangle {
+        property <bool> held: root.dragging == i;
+        property <bool> lifted: self.held || (root.grabbed && root.current == i);
+        z: self.held ? 1 : 0;
+        y: i * root.pitch + (self.held ? root.offset : root.shift(i));
+        // Les voisines s'écartent en douceur ; la ligne tenue suit le pointeur sans retard.
+        animate y { duration: root.dragging >= 0 && !self.held ? ChanMotion.duration-base : 0ms; easing: ChanMotion.easing-soft; }
+        height: root.row-height;
+        border-radius: 16px;
+        border-width: 1px;
+        border-color: self.lifted ? ChanTheme.accent : ChanTheme.border;
+        background: ChanTheme.surface;
+        drop-shadow-offset-y: self.lifted ? ChanTheme.shadow-popover-y : 0;
+        drop-shadow-blur: self.lifted ? ChanTheme.shadow-popover-blur : 0;
+        drop-shadow-color: ChanTheme.shadow-popover-color;
+        accessible-role: list-item;
+        accessible-label: item;
+        accessible-description: @tr("position {} sur {}", i + 1, root.items.length) + (self.lifted ? ", " + @tr("saisi") : "");
+        accessible-item-selected: root.current == i;
+        HorizontalLayout {
+            padding: 6px;
+            padding-right: 16px;
+            spacing: 8px;
+            Rectangle {
+                width: ChanSize.touch-min;
+                border-radius: 12px;
+                background: root.grabbed && root.current == i ? ChanTheme.accent-soft : handle.has-hover ? ChanTheme.active : transparent;
+                Icon { source: ChanIcons.grip-vertical; color: root.grabbed && root.current == i ? ChanTheme.accent-text : ChanTheme.text-muted; }
+                FocusRing { shown: root.keyboard-focus && fs.has-focus && root.current == i; radius: 12px; }
+                handle := TouchArea {
+                    mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+                    property <length> grab-y;
+                    pointer-event(event) => {
+                        if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                            self.grab-y = self.mouse-y;
+                            root.dragging = i;
+                            root.offset = 0;
+                            root.current = i;
+                            fs.focus();
+                        }
+                        if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.dragging == i {
+                            let to = root.target;
+                            root.dragging = -1;
+                            root.offset = 0;
+                            if to != i { root.moved(i, to); root.current = to; }
+                        }
+                    }
+                    // La ligne bouge avec le pointeur : la position locale décale d'autant.
+                    moved => { if self.pressed && root.dragging == i { root.offset += self.mouse-y - self.grab-y; } }
+                }
+            }
+            Text { text: i + 1; width: 20px; horizontal-alignment: right; vertical-alignment: center; color: ChanTheme.text-muted; font-family: ChanType.mono-family; font-size: ChanType.mono-size; accessible-role: none; }
+            Text { text: item; vertical-alignment: center; color: ChanTheme.text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; accessible-role: none; }
+        }
+    }
+}

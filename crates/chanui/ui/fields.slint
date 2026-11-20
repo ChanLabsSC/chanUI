@@ -3,7 +3,7 @@ import { ChanIcons } from "icons.slint";
 import { FocusRing, Icon } from "common.slint";
 
 /** Libellé, aide et erreur communs aux champs. */
-component FieldFrame inherits VerticalLayout {
+export component FieldFrame inherits VerticalLayout {
     alignment: start;
     in property <string> label;
     in property <string> help;
@@ -42,7 +42,7 @@ component FieldFrame inherits VerticalLayout {
 }
 
 /** Boîte de champ : bordure, survol, halo doux au focus. */
-component FieldBox inherits Rectangle {
+export component FieldBox inherits Rectangle {
     in property <bool> focused;
     in property <bool> hovered;
     in property <bool> invalid;

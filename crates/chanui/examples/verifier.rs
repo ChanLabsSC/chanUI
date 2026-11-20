@@ -10,6 +10,7 @@ use slint::{ComponentHandle, Model, PhysicalSize, SharedString, VecModel};
 slint::include_modules!();
 include!("shared/uploads.rs");
 include!("shared/data.rs");
+include!("shared/inputs.rs");
 
 const W: u32 = 1100;
 const H: u32 = 900;
@@ -103,6 +104,32 @@ impl Banc {
             println!("  ÉCHEC : « {label} » vaut {got:?}, attendu « {value} »");
             self.failures.set(self.failures.get() + 1);
         }
+    }
+
+    /// Ordre de la liste réordonnable, lu dans le modèle tenu par l'app.
+    fn expect_order(&self, want: &[&str]) {
+        let got: Vec<String> = self.galerie.get_order().iter().map(|s| s.to_string()).collect();
+        if got != want {
+            println!("  ÉCHEC : ordre {got:?}, attendu {want:?}");
+            self.failures.set(self.failures.get() + 1);
+        }
+    }
+
+    /// Glisse la poignée de la ligne `label` de `dy` pixels (vers le haut si négatif).
+    fn drag_handle(&self, label: &str, dy: f32) {
+        let Some(row) = self.find(label) else { return };
+        let p = row.absolute_position();
+        let mut at = slint::LogicalPosition::new(p.x + 28.0, p.y + row.size().height / 2.0);
+        let win = self.galerie.window();
+        win.dispatch_event(WindowEvent::PointerMoved { position: at });
+        win.dispatch_event(WindowEvent::PointerPressed { position: at, button: PointerEventButton::Left });
+        for _ in 0..10 {
+            at.y += dy / 10.0;
+            win.dispatch_event(WindowEvent::PointerMoved { position: at });
+            self.wait(20);
+        }
+        win.dispatch_event(WindowEvent::PointerReleased { position: at, button: PointerEventButton::Left });
+        win.dispatch_event(WindowEvent::PointerExited);
     }
 
     fn expect_selected(&self, label: &str) {
@@ -209,6 +236,7 @@ fn main() {
 
     wire_uploads(&galerie);
     wire_data(&galerie);
+    wire_inputs(&galerie);
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures/verif");
     std::fs::create_dir_all(&out).unwrap();
     let b = Banc { failures: Default::default(), galerie, out };
@@ -382,6 +410,78 @@ fn main() {
     b.wait(300);
     b.shot("22-arborescence");
     b.expect_selected("index.ts");
+
+    // Date : ouverture, flèches, mois suivant, Entrée.
+    b.click("Date de mise en ligne");
+    b.wait(300);
+    b.key(Key::RightArrow);
+    b.key(Key::DownArrow);
+    b.key(Key::PageDown);
+    b.wait(100);
+    b.shot("23-calendrier");
+    b.key(Key::Return);
+    b.wait(300);
+    b.expect_value("Date de mise en ligne", "28 déc. 2026");
+
+    // Période : deux jours au clavier.
+    b.click("Période des journaux");
+    b.wait(300);
+    b.key(Key::Return);
+    b.key(Key::RightArrow);
+    b.key(Key::RightArrow);
+    b.wait(100);
+    b.shot("24-periode");
+    b.key(Key::Return);
+    b.wait(300);
+    b.expect_value("Période des journaux", "20 nov. 2026 → 22 nov. 2026");
+
+    // Heure : flèche haut sur les heures.
+    b.click("Heures");
+    b.key(Key::UpArrow);
+    b.expect_value("Heures", "15");
+
+    // Curseurs : flèche et Fin ; la poignée basse ne dépasse pas la haute.
+    b.click("Volume");
+    b.key(Key::RightArrow);
+    b.expect_value("Volume", "41 %");
+    b.click("Budget mensuel (min)");
+    b.key(Key::End);
+    b.expect_value("Budget mensuel (min)", "70 €");
+    b.click("Qualité");
+    b.key(Key::RightArrow);
+    b.expect_value("Qualité", "Haute");
+    b.shot("25-curseurs");
+
+    // Étiquettes : saisie puis Entrée, Retour arrière retire.
+    b.click("Étiquettes du service");
+    for c in ["t", "e", "s", "t"] {
+        b.key(c);
+    }
+    b.key(Key::Return);
+    b.wait(100);
+    b.expect("test", true);
+    b.key(Key::Backspace);
+    b.wait(100);
+    b.expect("test", false);
+
+    // Liste : clavier (Espace, deux fois bas, Espace), puis Échap annule un nouveau déplacement.
+    b.click("Panel de comptes");
+    b.key(" ");
+    b.key(Key::DownArrow);
+    b.key(Key::DownArrow);
+    b.key(" ");
+    b.wait(300);
+    b.shot("26-liste-clavier");
+    b.expect_order(&["Serveur MCP", "Journal de vie", "Panel de comptes", "Photos"]);
+    b.key(" ");
+    b.key(Key::UpArrow);
+    b.key(Key::Escape);
+    b.expect_order(&["Serveur MCP", "Journal de vie", "Panel de comptes", "Photos"]);
+    // Souris : « Photos » glissée tout en haut par sa poignée.
+    b.drag_handle("Photos", -200.0);
+    b.wait(300);
+    b.shot("27-liste-souris");
+    b.expect_order(&["Photos", "Serveur MCP", "Journal de vie", "Panel de comptes"]);
 
     // Thème sombre
     b.galerie.global::<ChanTheme>().set_dark(true);

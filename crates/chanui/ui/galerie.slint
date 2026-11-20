@@ -7,6 +7,7 @@ import {
     NavItem, MenuEntry, CommandEntry, TopBar, Sidebar, Tabs, Segmented, Breadcrumb, Pagination, Menu, Modal, CommandPalette,
     Card, CardButton, Avatar, AvatarGroup, ListFrame, ListRow, ListText, TableCell, TableColumn, Table,
     Accordion, ChatBubble, UploadData, DropZone, AudioPlayer,
+    ChanDate, DatePicker, TimeField, StepEntry, Stepper, Slider, TagInput, SortableList,
     LogLevel, LogEntry, LogViewer, TrendDirection, StatCard, Gauge, TreeRow, FileTree, DiffKind, DiffRow, DiffViewer,
 } from "index.slint";
 
@@ -79,6 +80,12 @@ export component Galerie inherits Window {
     in property <int> diff-added;
     in property <int> diff-removed;
     property <float> memory: 64;
+    property <int> step-now: 1;
+    in property <[string]> tags;
+    callback tag-added(name: string);
+    callback tag-removed(index: int);
+    in property <[string]> order;
+    callback order-moved(from: int, to: int);
     callback browse-files();
     callback remove-upload(id: int);
     // Lecture simulée : l'app réelle branche ici sa bibliothèque audio.
@@ -500,6 +507,53 @@ export component Galerie inherits Window {
                     }
                     Caption { text: "Différences"; }
                     DiffViewer { label: "deploy/panel.yaml"; lines: root.diff; added: root.diff-added; removed: root.diff-removed; }
+                }
+
+                Section {
+                    title: "Saisies";
+                    note: "Tout se fait aussi au clavier : flèches dans le calendrier et les curseurs, Espace pour saisir une ligne à déplacer.";
+                    Caption { text: "Date et heure"; }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        alignment: start;
+                        DatePicker { label: "Date de mise en ligne"; today: { year: 2026, month: 11, day: 20 }; }
+                        DatePicker { label: "Période des journaux"; range: true; today: { year: 2026, month: 11, day: 20 }; }
+                        TimeField { label: "Heure de maintenance"; hours: 14; minutes: 30; help: "Pas de 5 min aux flèches."; }
+                    }
+                    Caption { text: "Étapes"; }
+                    Stepper {
+                        label: "Nouveau déploiement";
+                        current: root.step-now;
+                        steps: [
+                            { label: "Source", description: "Dépôt et branche" },
+                            { label: "Réglages", description: "Variables et ports" },
+                            { label: "Vérification" },
+                            { label: "Mise en ligne" },
+                        ];
+                    }
+                    Line {
+                        Button { text: "Précédent"; variant: secondary; size: s; enabled: root.step-now > 0; clicked => { root.step-now -= 1; } }
+                        Button { text: "Suivant"; size: s; enabled: root.step-now < 3; clicked => { root.step-now += 1; } }
+                    }
+                    Caption { text: "Curseurs"; }
+                    HorizontalLayout {
+                        spacing: 24px;
+                        Slider { label: "Volume"; value: 40; unit: " %"; }
+                        Slider { label: "Budget mensuel"; range: true; step: 5; low: 20; high: 70; unit: " €"; }
+                        Slider { label: "Qualité"; minimum: 1; maximum: 5; step: 1; ticks: true; value: 3; labels: ["Brouillon", "Basse", "Moyenne", "Haute", "Maximale"]; }
+                    }
+                    Caption { text: "Étiquettes"; }
+                    TagInput {
+                        label: "Étiquettes du service";
+                        placeholder: "Ajouter une étiquette";
+                        help: "Entrée pour valider, Retour arrière pour retirer la dernière.";
+                        tags: root.tags;
+                        added(name) => { root.tag-added(name); }
+                        removed(i) => { root.tag-removed(i); }
+                    }
+                    Caption { text: "Liste réordonnable"; }
+                    Text { text: "Espace pour saisir, flèches pour déplacer, Espace pour poser, Échap pour annuler."; color: ChanTheme.text-muted; font-size: ChanType.small-size; }
+                    SortableList { label: "Ordre de démarrage"; items: root.order; moved(a, b) => { root.order-moved(a, b); } }
                 }
             }
         }
