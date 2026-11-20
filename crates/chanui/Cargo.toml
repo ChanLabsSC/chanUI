@@ -6,7 +6,8 @@ description = "ChanUI pour les apps natives (Slint), thème Douceur"
 license = "GPL-3.0-only"
 
 [dependencies]
-slint = "1.19"
+# Skia : texte net et régulier sur Windows (FemtoVG décalait certaines lettres). Le moteur logiciel sert aux captures.
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "accessibility", "backend-winit", "renderer-skia", "renderer-software"] }
 
 [build-dependencies]
 slint-build = "1.19"

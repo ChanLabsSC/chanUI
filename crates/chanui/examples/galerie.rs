@@ -96,6 +96,22 @@ fn main() -> Result<(), slint::PlatformError> {
         }
     });
 
+    // GALERIE_CAPTURE=fichier.png : capture faite par le vrai moteur de rendu, puis fermeture.
+    if let Ok(path) = std::env::var("GALERIE_CAPTURE") {
+        if std::env::var("GALERIE_SOMBRE").is_ok() {
+            galerie.global::<ChanTheme>().set_dark(true);
+        }
+        let weak = galerie.as_weak();
+        slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+            let g = weak.unwrap();
+            let snap = g.window().take_snapshot().expect("capture impossible");
+            let bytes: Vec<u8> = snap.as_slice().iter().flat_map(|p| [p.r, p.g, p.b, p.a]).collect();
+            image::RgbaImage::from_raw(snap.width(), snap.height(), bytes).unwrap().save(&path).unwrap();
+            println!("Capture : {path} ({}x{}, échelle {})", snap.width(), snap.height(), g.window().scale_factor());
+            let _ = slint::quit_event_loop();
+        });
+    }
+
     galerie.run()
 }
 

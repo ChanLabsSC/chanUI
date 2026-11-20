@@ -134,10 +134,11 @@ export component Toast {
         content := HorizontalLayout {
             padding: 14px;
             spacing: 12px;
+            // Pastille et bouton fermer alignés en haut, sur la première ligne du texte.
+            cross-axis-alignment: start;
             Rectangle {
                 width: 34px;
                 height: 34px;
-                y: 0;
                 border-radius: 17px;
                 background: ChanTone.background(root.data.tone);
                 Icon { source: ChanToneIcon.icon(root.data.tone); color: ChanTone.foreground(root.data.tone); }
