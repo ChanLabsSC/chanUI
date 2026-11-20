@@ -118,8 +118,3 @@ textarea.chanui-control {
   padding: 12px 14px;
   resize: vertical;
 }
-select.chanui-control {
-  appearance: none;
-  padding-right: 40px;
-  cursor: pointer;
-}

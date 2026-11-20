@@ -62,3 +62,35 @@ test('interrupteur et segments', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('radio', { name: 'Semaine' })).toBeChecked();
 });
+
+test('liste déroulante : flèches, Entrée, Échap, saisie d’une lettre', async ({ page }) => {
+  const select = page.getByRole('combobox', { name: /Environnement/ });
+  await select.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('listbox')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(select).toHaveText('Test');
+  await expect(select).toBeFocused();
+  await page.keyboard.press('l');
+  await expect(select).toHaveText('Local');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await expect(select).toHaveText('Local');
+});
+
+test('liste déroulante : clic sur une option, couleurs du thème', async ({ page }) => {
+  await page.getByRole('combobox', { name: /Thème/ }).click();
+  await page.getByRole('option', { name: 'Sombre' }).click();
+  await page.getByRole('combobox', { name: /Environnement/ }).click();
+  const bg = await page.getByRole('listbox').evaluate((el) => getComputedStyle(el).backgroundColor);
+  const surface = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.background = 'var(--chanui-color-surface)';
+    document.body.append(probe);
+    return getComputedStyle(probe).backgroundColor;
+  });
+  expect(bg).toBe(surface);
+});
