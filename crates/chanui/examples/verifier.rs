@@ -8,6 +8,7 @@ use slint::platform::{Key, PointerEventButton, WindowEvent};
 use slint::{ComponentHandle, Model, PhysicalSize, SharedString, VecModel};
 
 slint::include_modules!();
+include!("shared/uploads.rs");
 
 const W: u32 = 1100;
 const H: u32 = 900;
@@ -186,6 +187,7 @@ fn main() {
         }
     });
 
+    wire_uploads(&galerie);
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures/verif");
     std::fs::create_dir_all(&out).unwrap();
     let b = Banc { failures: Default::default(), galerie, out };
@@ -306,6 +308,30 @@ fn main() {
     b.key(Key::Tab);
     b.wait(100);
     b.shot("15-focus-clavier");
+
+    // Accordéon : une section s'ouvre, l'autre se ferme.
+    b.click("Peut-on revenir en arrière ?");
+    b.wait(400);
+    b.shot("17-accordeon");
+    b.expect("Oui : chaque déploiement garde la version précédente, prête à être relancée.", true);
+    b.expect("L’envoi d’une version d’un service sur un serveur, avec ses réglages.", false);
+
+    // Zone de dépôt : envoi simulé, la vidéo trop lourde échoue.
+    b.click("Ajouter des photos");
+    b.wait(2500);
+    b.shot("18-depot");
+    b.expect("plage.jpg", true);
+    b.click("Retirer plage.jpg");
+    b.wait(200);
+    b.expect("plage.jpg", false);
+
+    // Lecteur audio : lecture puis pause.
+    b.click("Lire");
+    b.wait(1200);
+    b.shot("19-lecteur");
+    b.expect("Pause", true);
+    b.click("Pause");
+    b.expect("Lire", true);
 
     // Thème sombre
     b.galerie.global::<ChanTheme>().set_dark(true);

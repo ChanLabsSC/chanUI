@@ -6,9 +6,10 @@ import {
     Tone, ToastData, ToastStack, Alert, Badge, Counter, ProgressBar, Skeleton, Tooltip, EmptyState,
     NavItem, MenuEntry, CommandEntry, TopBar, Sidebar, Tabs, Segmented, Breadcrumb, Pagination, Menu, Modal, CommandPalette,
     Card, CardButton, Avatar, AvatarGroup, ListFrame, ListRow, ListText, TableCell, TableColumn, Table,
+    Accordion, ChatBubble, UploadData, DropZone, AudioPlayer,
 } from "index.slint";
 
-export { ChanTheme, ToastData, CommandEntry, Tone }
+export { ChanTheme, ToastData, CommandEntry, Tone, UploadData }
 
 component Section inherits VerticalLayout {
     in property <string> title;
@@ -65,6 +66,21 @@ export component Galerie inherits Window {
     callback dismiss-toast(id: int);
     callback palette-query(query: string);
     callback run-command(index: int);
+    in property <[UploadData]> uploads;
+    callback browse-files();
+    callback remove-upload(id: int);
+    // Lecture simulée : l'app réelle branche ici sa bibliothèque audio.
+    property <bool> audio-playing;
+    property <duration> audio-position;
+    property <bool> audio-muted;
+    Timer {
+        interval: 100ms;
+        running: root.audio-playing;
+        triggered => {
+            root.audio-position += self.interval;
+            if root.audio-position >= 6s { root.audio-position = 6s; root.audio-playing = false; }
+        }
+    }
 
     // Ctrl K ouvre la palette, où que soit le focus : ce FocusScope englobe toute la page.
     shortcuts := FocusScope {
@@ -380,6 +396,57 @@ export component Galerie inherits Window {
                             [{ text: "Serveur MCP" }, { text: "En cours", badge: true, tone: Tone.warning }, { text: "0.3.0" }, { text: "à l’instant" }],
                             [{ text: "Journal de vie" }, { text: "Échec", badge: true, tone: Tone.error }, { text: "0.8.1" }, { text: "il y a 3 j" }],
                         ];
+                    }
+                }
+
+                Section {
+                    title: "Composants avancés";
+                    note: "Survole la pile de toasts pour la déployer : les fermetures automatiques attendent.";
+                    Caption { text: "Accordéon"; }
+                    Accordion {
+                        current: 0;
+                        items: [
+                            { title: "Qu’est-ce qu’un déploiement ?", body: "L’envoi d’une version d’un service sur un serveur, avec ses réglages." },
+                            { title: "Peut-on revenir en arrière ?", body: "Oui : chaque déploiement garde la version précédente, prête à être relancée." },
+                            { title: "Qui reçoit les notifications ?", body: "Les membres du projet qui ont activé les notifications dans leurs réglages." },
+                        ];
+                    }
+                    Caption { text: "Discussion"; }
+                    Rectangle {
+                        border-radius: 20px;
+                        border-width: 1px;
+                        border-color: ChanTheme.border;
+                        background: ChanTheme.surface;
+                        VerticalLayout {
+                            padding: 16px;
+                            padding-top: 4px;
+                            ChatBubble { author: "Alice"; initial: "A"; time: "14:30"; text: "Le déploiement de ce matin est passé ?"; }
+                            ChatBubble { author: "Alice"; initial: "A"; continued: true; text: "Je vois une alerte sur le panel."; }
+                            ChatBubble { author: "Toi"; mine: true; time: "14:32"; status: "Lu"; text: "Oui, c’est corrigé. L’alerte venait d’un ancien certificat."; }
+                        }
+                    }
+                    Caption { text: "Zone de dépôt"; }
+                    DropZone {
+                        label: "Ajouter des photos";
+                        help: "PNG ou JPEG, 5 Mo au plus. L’envoi est simulé.";
+                        uploads: root.uploads;
+                        browse => { root.browse-files(); }
+                        remove(id) => { root.remove-upload(id); }
+                    }
+                    Caption { text: "Lecteur audio"; }
+                    AudioPlayer {
+                        title: "Mémo vocal";
+                        subtitle: "Enregistré hier (exemple)";
+                        playing: root.audio-playing;
+                        position: root.audio-position;
+                        length: 6s;
+                        muted: root.audio-muted;
+                        toggle-play => {
+                            if !root.audio-playing && root.audio-position >= 6s { root.audio-position = 0; }
+                            root.audio-playing = !root.audio-playing;
+                        }
+                        seek(p) => { root.audio-position = p; }
+                        toggle-mute => { root.audio-muted = !root.audio-muted; }
                     }
                 }
             }
