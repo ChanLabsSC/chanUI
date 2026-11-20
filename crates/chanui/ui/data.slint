@@ -1,0 +1,519 @@
+// Composants de données : journaux, cartes d'état, jauges, arborescence, différences.
+// La logique (différences, courbe, arbre aplati) est dans le module Rust `chanui::data`.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon, Tone, ChanTone } from "common.slint";
+
+/** Contour d'accent à l'intérieur d'une zone focusable qui touche ses bords. */
+component InnerRing inherits Rectangle {
+    in property <bool> shown;
+    border-width: ChanSize.focus-ring-width;
+    border-color: ChanTheme.accent;
+    visible: root.shown;
+}
+
+export enum LogLevel { debug, info, warn, error }
+
+export struct LogEntry {
+    time: string,
+    level: LogLevel,
+    source: string,
+    message: string,
+}
+
+export global ChanLog {
+    public pure function name(level: LogLevel) -> string {
+        if level == LogLevel.debug { return @tr("Détail"); }
+        if level == LogLevel.info { return @tr("Info"); }
+        if level == LogLevel.warn { return @tr("Alerte"); }
+        return @tr("Erreur");
+    }
+    public pure function tone(level: LogLevel) -> Tone {
+        if level == LogLevel.info { return Tone.info; }
+        if level == LogLevel.warn { return Tone.warning; }
+        if level == LogLevel.error { return Tone.error; }
+        return Tone.neutral;
+    }
+}
+
+/** Puce de filtre : bouton à bascule (pressé = niveau affiché). */
+component LevelChip {
+    in property <LogLevel> level;
+    in property <int> count;
+    in-out property <bool> on: true;
+    property <bool> keyboard-focus;
+    property <Tone> tone: ChanLog.tone(root.level);
+    height: ChanSize.touch-min;
+    preferred-width: row.preferred-width;
+    accessible-role: button;
+    accessible-label: ChanLog.name(root.level) + " " + root.count;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.on = !root.on; }
+    forward-focus: fs;
+    pill := Rectangle {
+        y: 4px;
+        height: parent.height - 8px;
+        border-radius: self.height / 2;
+        border-width: root.on ? 0 : 1px;
+        border-color: ChanTheme.border-strong;
+        background: root.on ? (root.tone == Tone.neutral ? ChanTheme.active : ChanTone.background(root.tone)) : area.has-hover ? ChanTheme.active : transparent;
+        animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+        row := HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 8px;
+            Rectangle {
+                width: name.preferred-width;
+                name := Text {
+                    text: ChanLog.name(root.level);
+                    vertical-alignment: center;
+                    color: !root.on ? ChanTheme.text-muted : root.tone == Tone.neutral ? ChanTheme.text : ChanTone.foreground(root.tone);
+                    font-size: ChanType.label-size;
+                    font-weight: ChanType.label-weight;
+                    accessible-role: none;
+                }
+                // Éteint : barré, l'état ne passe pas que par la couleur.
+                Rectangle {
+                    y: parent.height / 2;
+                    height: 1px;
+                    background: name.color;
+                    visible: !root.on;
+                }
+            }
+            Text {
+                text: root.count;
+                vertical-alignment: center;
+                color: !root.on ? ChanTheme.text-muted : root.tone == Tone.neutral ? ChanTheme.text : ChanTone.foreground(root.tone);
+                font-family: ChanType.mono-family;
+                font-size: ChanType.mono-size;
+                accessible-role: none;
+            }
+        }
+        FocusRing { shown: root.keyboard-focus && fs.has-focus; radius: pill.height / 2; }
+    }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.on = !root.on; } }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.on = !root.on; return accept; }
+            reject
+        }
+    }
+}
+
+/** Journaux filtrables par niveau. `counts` : nombre de lignes par niveau (détail, info, alerte, erreur), fourni par l'app. */
+export component LogViewer inherits Rectangle {
+    in property <string> label;
+    in property <[LogEntry]> entries;
+    in property <[int]> counts: [0, 0, 0, 0];
+    in property <length> view-height: 220px;
+    property <bool> keyboard-focus;
+    property <int> shown-count;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    clip: true;
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 8px;
+            padding-left: 12px;
+            spacing: 8px;
+            alignment: start;
+            debug := LevelChip { level: LogLevel.debug; count: root.counts[0]; }
+            info := LevelChip { level: LogLevel.info; count: root.counts[1]; }
+            warn := LevelChip { level: LogLevel.warn; count: root.counts[2]; }
+            error := LevelChip { level: LogLevel.error; count: root.counts[3]; }
+        }
+        Rectangle { height: 1px; background: ChanTheme.border; }
+        Rectangle {
+            height: root.view-height;
+            background: ChanTheme.sunken;
+            accessible-role: list;
+            accessible-label: root.label;
+            flick := Flickable {
+                content-height: lines.preferred-height;
+                lines := VerticalLayout {
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    alignment: start;
+                    for e in root.entries: HorizontalLayout {
+                        property <bool> shown: (e.level == LogLevel.debug && debug.on) || (e.level == LogLevel.info && info.on)
+                            || (e.level == LogLevel.warn && warn.on) || (e.level == LogLevel.error && error.on);
+                        visible: self.shown;
+                        height: self.shown ? self.preferred-height : 0;
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 3px;
+                        padding-bottom: 3px;
+                        spacing: 12px;
+                        accessible-role: list-item;
+                        accessible-label: e.time + " " + ChanLog.name(e.level) + " " + e.source + " : " + e.message;
+                        Text {
+                            text: e.time;
+                            color: ChanTheme.text-muted;
+                            font-family: ChanType.mono-family;
+                            font-size: ChanType.mono-size;
+                            horizontal-stretch: 0;
+                            accessible-role: none;
+                        }
+                        Text {
+                            text: ChanLog.name(e.level);
+                            width: 7 * ChanType.mono-size * 0.6;
+                            color: e.level == LogLevel.debug ? ChanTheme.text-muted : ChanTone.foreground(ChanLog.tone(e.level));
+                            font-family: ChanType.mono-family;
+                            font-size: ChanType.mono-size;
+                            font-weight: ChanType.title3-weight;
+                            accessible-role: none;
+                        }
+                        if e.source != "": Text {
+                            text: e.source;
+                            color: ChanTheme.text-muted;
+                            font-family: ChanType.mono-family;
+                            font-size: ChanType.mono-size;
+                            horizontal-stretch: 0;
+                            accessible-role: none;
+                        }
+                        Text {
+                            text: e.message;
+                            color: ChanTheme.text;
+                            font-family: ChanType.mono-family;
+                            font-size: ChanType.mono-size;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            accessible-role: none;
+                        }
+                    }
+                }
+            }
+            if !debug.on && !info.on && !warn.on && !error.on: Text {
+                text: @tr("Aucune ligne pour ces niveaux");
+                color: ChanTheme.text-muted;
+                font-size: ChanType.small-size;
+            }
+            // Défilement au clavier : la zone prend le focus à la tabulation.
+            fs := FocusScope {
+                focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+                key-pressed(event) => {
+                    let max = Math.min(0px, flick.height - flick.content-height);
+                    if event.text == Key.DownArrow { flick.content-y = Math.max(max, flick.content-y - 40px); return accept; }
+                    if event.text == Key.UpArrow { flick.content-y = Math.min(0, flick.content-y + 40px); return accept; }
+                    if event.text == Key.End { flick.content-y = max; return accept; }
+                    if event.text == Key.Home { flick.content-y = 0; return accept; }
+                    reject
+                }
+            }
+            InnerRing { shown: root.keyboard-focus && fs.has-focus; }
+        }
+    }
+}
+
+export enum TrendDirection { none, up, down }
+
+/** Carte d'état : valeur, variation et courbe de tendance (`trend-path` : `chanui::data::spark_path`). */
+export component StatCard inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> delta;
+    in property <TrendDirection> direction;
+    in property <Tone> tone: neutral;
+    in property <string> trend-path;
+    property <color> fg: root.tone == Tone.neutral ? ChanTheme.text-muted : ChanTone.foreground(root.tone);
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    accessible-description: root.value + (root.delta != "" ? ", " + root.delta : "");
+    VerticalLayout {
+        padding-top: 20px;
+        spacing: 4px;
+        VerticalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 4px;
+            Text { text: root.label; color: ChanTheme.text-muted; font-size: ChanType.label-size; font-weight: ChanType.label-weight; accessible-role: none; }
+            Text { text: root.value; color: ChanTheme.text; font-size: ChanType.title1-size; font-weight: ChanType.title1-weight; accessible-role: none; }
+            if root.delta != "": HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+                if root.direction != TrendDirection.none: Icon {
+                    y: (parent.height - self.height) / 2;
+                    source: root.direction == TrendDirection.up ? ChanIcons.trending-up : ChanIcons.trending-down;
+                    size: ChanSize.icon-s;
+                    color: root.fg;
+                }
+                Text { text: root.delta; color: root.fg; font-size: ChanType.small-size; font-weight: ChanType.title3-weight; accessible-role: none; }
+            }
+        }
+        // Courbe décorative : la valeur et la variation sont déjà écrites.
+        if root.trend-path != "": Rectangle {
+            height: 60px;
+            Path {
+                y: 12px;
+                height: 48px;
+                // Étiré sur toute la largeur de la carte (par défaut, Slint garde les proportions).
+                fit: fill;
+                viewbox-width: 100;
+                viewbox-height: 32;
+                commands: root.trend-path + " L100 32 L0 32 Z";
+                fill: ChanTheme.accent-soft;
+                opacity: 0.7;
+                accessible-role: none;
+            }
+            Path {
+                y: 12px;
+                height: 48px;
+                // Étiré sur toute la largeur de la carte (par défaut, Slint garde les proportions).
+                fit: fill;
+                viewbox-width: 100;
+                viewbox-height: 32;
+                commands: root.trend-path;
+                stroke: ChanTheme.accent;
+                stroke-width: 2px;
+                stroke-line-join: round;
+                stroke-line-cap: round;
+                accessible-role: none;
+            }
+        }
+    }
+}
+
+/** Jauge à seuils : sous 70 % normal, de 70 à 90 % attention, au-delà critique. L'état est écrit sous la valeur. */
+export component Gauge {
+    in property <string> label;
+    /** 0 à 100. */
+    in property <float> value;
+    in property <string> detail;
+    property <float> pct: Math.round(Math.clamp(root.value, 0, 100));
+    property <int> level: root.pct > 90 ? 2 : root.pct >= 70 ? 1 : 0;
+    property <string> level-text: root.level == 2 ? @tr("Critique") : root.level == 1 ? @tr("Attention") : @tr("Normal");
+    property <color> fg: root.level == 2 ? ChanTheme.error-text : root.level == 1 ? ChanTheme.warning-text : ChanTheme.success-text;
+    // Arc animé : anneau ouvert en bas, de 135° à 405° (270°).
+    property <float> shown: root.pct;
+    animate shown { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-soft; }
+    pure function point(angle: angle) -> string {
+        return (50 + 42 * Math.cos(angle)) + " " + (50 + 42 * Math.sin(angle));
+    }
+    pure function arc(p: float) -> string {
+        let sweep = 270deg * Math.clamp(p, 0.001, 100) / 100;
+        return "M " + root.point(135deg) + " A 42 42 0 " + (sweep > 180deg ? "1" : "0") + " 1 " + root.point(135deg + sweep);
+    }
+    width: 168px;
+    accessible-role: progress-indicator;
+    accessible-label: root.label;
+    accessible-value: root.pct + " %, " + root.level-text;
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    VerticalLayout {
+        spacing: 0;
+        Rectangle {
+            height: 140px;
+            Path {
+                width: 140px;
+                height: 140px;
+                viewbox-width: 100;
+                viewbox-height: 100;
+                commands: root.arc(100);
+                stroke: ChanTheme.active;
+                stroke-width: 9px;
+                stroke-line-cap: round;
+            }
+            if root.shown > 0: Path {
+                width: 140px;
+                height: 140px;
+                viewbox-width: 100;
+                viewbox-height: 100;
+                commands: root.arc(root.shown);
+                stroke: root.fg;
+                stroke-width: 9px;
+                stroke-line-cap: round;
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    Text { text: root.pct; color: ChanTheme.text; font-size: ChanType.title2-size; font-weight: ChanType.title2-weight; accessible-role: none; }
+                    Text { text: " %"; y: 6px; color: ChanTheme.text-muted; font-size: ChanType.label-size; accessible-role: none; }
+                }
+                Text { text: root.level-text; horizontal-alignment: center; color: root.fg; font-size: ChanType.small-size; font-weight: ChanType.title3-weight; accessible-role: none; }
+            }
+        }
+        Text { text: root.label; horizontal-alignment: center; color: ChanTheme.text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; accessible-role: none; }
+        if root.detail != "": Text { text: root.detail; horizontal-alignment: center; color: ChanTheme.text-muted; font-size: ChanType.small-size; accessible-role: none; }
+    }
+}
+
+/** Ligne visible d'une arborescence aplatie (`chanui::data::flatten`). `parent` : index de la ligne parente, -1 à la racine. */
+export struct TreeRow {
+    name: string,
+    level: int,
+    folder: bool,
+    expanded: bool,
+    selected: bool,
+    parent: int,
+}
+
+/** Arborescence de fichiers. Flèches haut/bas, droite ouvre puis descend, gauche ferme puis remonte, Entrée choisit. */
+export component FileTree inherits Rectangle {
+    in property <string> label;
+    in property <[TreeRow]> rows;
+    /** Ouvre ou ferme le dossier de la ligne `index`. */
+    callback toggle(index: int);
+    /** Choisit le fichier de la ligne `index`. */
+    callback choose(index: int);
+    in-out property <int> current;
+    property <bool> keyboard-focus;
+    function activate(i: int) {
+        if root.rows[i].folder { root.toggle(i); } else { root.choose(i); }
+    }
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    height: tree-layout.preferred-height;
+    accessible-role: list;
+    accessible-label: root.label;
+    tree-layout := VerticalLayout {
+        padding: 8px;
+        for row[i] in root.rows: Rectangle {
+            height: 40px;
+            border-radius: 12px;
+            background: row.selected ? ChanTheme.accent-soft : area.has-hover ? ChanTheme.active : transparent;
+            accessible-role: list-item;
+            accessible-label: row.name;
+            accessible-item-selected: row.selected;
+            accessible-expandable: row.folder;
+            accessible-expanded: row.expanded;
+            accessible-action-default => { root.activate(i); }
+            HorizontalLayout {
+                padding-left: 8px + (row.level - 1) * 20px;
+                padding-right: 12px;
+                spacing: 8px;
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    source: ChanIcons.chevron-right;
+                    size: ChanSize.icon-s;
+                    color: ChanTheme.text-muted;
+                    opacity: row.folder ? 1 : 0;
+                    transform-origin: { x: self.width / 2, y: self.height / 2 };
+                    transform-rotation: row.expanded ? 90deg : 0deg;
+                    animate transform-rotation { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+                }
+                Icon {
+                    y: (parent.height - self.height) / 2;
+                    source: !row.folder ? ChanIcons.file : row.expanded ? ChanIcons.folder-open : ChanIcons.folder;
+                    color: row.selected ? ChanTheme.accent-text : ChanTheme.text-muted;
+                }
+                Text {
+                    text: row.name;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    color: row.selected ? ChanTheme.accent-text : ChanTheme.text;
+                    font-size: ChanType.label-size;
+                    font-weight: ChanType.label-weight;
+                    accessible-role: none;
+                }
+            }
+            InnerRing {
+                border-radius: 12px;
+                shown: root.keyboard-focus && fs.has-focus && root.current == i;
+            }
+            area := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.current = i;
+                    fs.focus();
+                    root.activate(i);
+                }
+            }
+        }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            let row = root.rows[root.current];
+            if event.text == Key.DownArrow { root.current = Math.min(root.rows.length - 1, root.current + 1); return accept; }
+            if event.text == Key.UpArrow { root.current = Math.max(0, root.current - 1); return accept; }
+            if event.text == Key.Home { root.current = 0; return accept; }
+            if event.text == Key.End { root.current = root.rows.length - 1; return accept; }
+            if event.text == Key.RightArrow {
+                if row.folder && !row.expanded { root.toggle(root.current); }
+                else if row.folder && root.current + 1 < root.rows.length && root.rows[root.current + 1].parent == root.current { root.current += 1; }
+                return accept;
+            }
+            if event.text == Key.LeftArrow {
+                if row.folder && row.expanded { root.toggle(root.current); }
+                else if row.parent >= 0 { root.current = row.parent; }
+                return accept;
+            }
+            if event.text == Key.Return || event.text == Key.Space { root.activate(root.current); return accept; }
+            reject
+        }
+    }
+}
+
+export enum DiffKind { same, add, del }
+
+/** Ligne de différence (`chanui::data::diff_lines`). Numéros vides quand la ligne n'existe que d'un côté. */
+export struct DiffRow {
+    kind: DiffKind,
+    text: string,
+    old: string,
+    new: string,
+}
+
+/** Différences ligne à ligne : numéros avant et après, signe + ou − (l'état n'est pas porté que par la couleur). */
+export component DiffViewer inherits Rectangle {
+    in property <string> label;
+    in property <[DiffRow]> lines;
+    in property <int> added;
+    in property <int> removed;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    accessible-description: @tr("{} lignes ajoutées, {} retirées", root.added, root.removed);
+    VerticalLayout {
+        HorizontalLayout {
+            padding: 12px;
+            padding-left: 16px;
+            padding-right: 16px;
+            Text { text: root.label; color: ChanTheme.text; font-family: ChanType.mono-family; font-size: 13px; horizontal-stretch: 1; accessible-role: none; }
+            Text { text: "+" + root.added; color: ChanTheme.success-text; font-family: ChanType.mono-family; font-size: ChanType.mono-size; font-weight: 700; accessible-role: none; }
+            Text { text: "  −" + root.removed; color: ChanTheme.error-text; font-family: ChanType.mono-family; font-size: ChanType.mono-size; font-weight: 700; accessible-role: none; }
+        }
+        Rectangle { height: 1px; background: ChanTheme.border; }
+        // shortcut: les lignes plus larges que la carte sont coupées ; ajouter un défilement horizontal si de vrais fichiers l'exigent.
+        for line in root.lines: Rectangle {
+            height: 20px;
+            background: line.kind == DiffKind.add ? ChanTheme.success-background : line.kind == DiffKind.del ? ChanTheme.error-background : transparent;
+            accessible-role: list-item;
+            accessible-label: (line.kind == DiffKind.add ? @tr("ajoutée") + " : " : line.kind == DiffKind.del ? @tr("retirée") + " : " : "") + line.text;
+            HorizontalLayout {
+                Text { width: 36px; text: line.old; horizontal-alignment: right; vertical-alignment: center; color: ChanTheme.text-muted; font-family: ChanType.mono-family; font-size: ChanType.mono-size; accessible-role: none; }
+                Text { width: 36px; text: line.new; horizontal-alignment: right; vertical-alignment: center; color: ChanTheme.text-muted; font-family: ChanType.mono-family; font-size: ChanType.mono-size; accessible-role: none; }
+                Text {
+                    width: 28px;
+                    text: line.kind == DiffKind.add ? "+" : line.kind == DiffKind.del ? "−" : "";
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    color: line.kind == DiffKind.add ? ChanTheme.success-text : ChanTheme.error-text;
+                    font-family: ChanType.mono-family;
+                    font-size: ChanType.mono-size;
+                    font-weight: 700;
+                    accessible-role: none;
+                }
+                Text { text: line.text; vertical-alignment: center; color: ChanTheme.text; font-family: ChanType.mono-family; font-size: ChanType.mono-size; accessible-role: none; }
+            }
+        }
+    }
+}

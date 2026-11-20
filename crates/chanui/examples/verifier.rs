@@ -9,6 +9,7 @@ use slint::{ComponentHandle, Model, PhysicalSize, SharedString, VecModel};
 
 slint::include_modules!();
 include!("shared/uploads.rs");
+include!("shared/data.rs");
 
 const W: u32 = 1100;
 const H: u32 = 900;
@@ -89,6 +90,25 @@ impl Banc {
             .any(|e| e.is_valid() && e.size().width > 0.0 && e.size().height > 0.0 && e.computed_opacity() > 0.5);
         if shown != visible {
             println!("  ÉCHEC : « {label} » devrait être {}", if visible { "visible" } else { "absent" });
+            self.failures.set(self.failures.get() + 1);
+        }
+    }
+
+    /// Vérifie la valeur lue par les lecteurs d'écran (jauges, curseurs).
+    fn expect_value(&self, label: &str, value: &str) {
+        let got: Vec<String> = ElementHandle::find_by_accessible_label(&self.galerie, label)
+            .filter_map(|e| e.accessible_value().map(|v| v.to_string()))
+            .collect();
+        if !got.iter().any(|v| v == value) {
+            println!("  ÉCHEC : « {label} » vaut {got:?}, attendu « {value} »");
+            self.failures.set(self.failures.get() + 1);
+        }
+    }
+
+    fn expect_selected(&self, label: &str) {
+        let selected = ElementHandle::find_by_accessible_label(&self.galerie, label).any(|e| e.accessible_item_selected() == Some(true));
+        if !selected {
+            println!("  ÉCHEC : « {label} » devrait être choisi");
             self.failures.set(self.failures.get() + 1);
         }
     }
@@ -188,6 +208,7 @@ fn main() {
     });
 
     wire_uploads(&galerie);
+    wire_data(&galerie);
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures/verif");
     std::fs::create_dir_all(&out).unwrap();
     let b = Banc { failures: Default::default(), galerie, out };
@@ -332,6 +353,35 @@ fn main() {
     b.expect("Pause", true);
     b.click("Pause");
     b.expect("Lire", true);
+
+    // Jauges : la mémoire passe de 64 % (normal) à 84 % (attention).
+    b.click("+10 %");
+    b.click("+10 %");
+    b.wait(500);
+    b.shot("20-jauges");
+    b.expect_value("Mémoire", "84 %, Attention");
+    b.expect_value("Disque", "94 %, Critique");
+
+    // Journaux : masquer le niveau Info.
+    b.click("Info 3");
+    b.wait(200);
+    b.find("Journaux du déploiement");
+    b.shot("21-journaux");
+    b.expect("09:13:02 Info deploy : Image envoyée au registre", false);
+    b.expect("09:14:05 Erreur journal : Connexion refusée par la base (délai dépassé après 30 s)", true);
+    b.click("Info 3");
+
+    // Arborescence : clic sur « lib », puis clavier : droite ouvre, droite descend, Entrée choisit.
+    b.click("lib");
+    b.wait(100);
+    b.expect("index.ts", true);
+    b.click("lib");
+    b.key(Key::RightArrow);
+    b.key(Key::RightArrow);
+    b.key(Key::Return);
+    b.wait(300);
+    b.shot("22-arborescence");
+    b.expect_selected("index.ts");
 
     // Thème sombre
     b.galerie.global::<ChanTheme>().set_dark(true);

@@ -7,9 +7,10 @@ import {
     NavItem, MenuEntry, CommandEntry, TopBar, Sidebar, Tabs, Segmented, Breadcrumb, Pagination, Menu, Modal, CommandPalette,
     Card, CardButton, Avatar, AvatarGroup, ListFrame, ListRow, ListText, TableCell, TableColumn, Table,
     Accordion, ChatBubble, UploadData, DropZone, AudioPlayer,
+    LogLevel, LogEntry, LogViewer, TrendDirection, StatCard, Gauge, TreeRow, FileTree, DiffKind, DiffRow, DiffViewer,
 } from "index.slint";
 
-export { ChanTheme, ToastData, CommandEntry, Tone, UploadData }
+export { ChanTheme, ToastData, CommandEntry, Tone, UploadData, LogLevel, LogEntry, TreeRow, DiffKind, DiffRow }
 
 component Section inherits VerticalLayout {
     in property <string> title;
@@ -67,6 +68,17 @@ export component Galerie inherits Window {
     callback palette-query(query: string);
     callback run-command(index: int);
     in property <[UploadData]> uploads;
+    in property <[string]> trend-paths;
+    in property <[LogEntry]> logs;
+    in property <[int]> log-counts;
+    in property <[TreeRow]> tree-rows;
+    in-out property <string> tree-choice;
+    callback tree-toggle(index: int);
+    callback tree-choose(index: int);
+    in property <[DiffRow]> diff;
+    in property <int> diff-added;
+    in property <int> diff-removed;
+    property <float> memory: 64;
     callback browse-files();
     callback remove-upload(id: int);
     // Lecture simulée : l'app réelle branche ici sa bibliothèque audio.
@@ -448,6 +460,46 @@ export component Galerie inherits Window {
                         seek(p) => { root.audio-position = p; }
                         toggle-mute => { root.audio-muted = !root.audio-muted; }
                     }
+                }
+
+                Section {
+                    title: "Données";
+                    note: "Jauges : sous 70 % normal, de 70 à 90 % attention, au-delà critique. L’état est toujours écrit, pas seulement coloré.";
+                    Caption { text: "Cartes d’état"; }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        StatCard { label: "Déploiements ce mois"; value: "128"; delta: "+12 % sur un mois"; direction: up; tone: success; trend-path: root.trend-paths[0]; }
+                        StatCard { label: "Temps de réponse"; value: "182 ms"; delta: "+40 ms depuis hier"; direction: up; tone: error; trend-path: root.trend-paths[1]; }
+                        StatCard { label: "Espace libre"; value: "1,8 To"; delta: "−3 % cette semaine"; direction: down; tone: warning; trend-path: root.trend-paths[2]; }
+                    }
+                    Caption { text: "Jauges"; }
+                    Line {
+                        spacing: 24px;
+                        Gauge { label: "Processeur"; value: 42; detail: "4 cœurs"; }
+                        Gauge { label: "Mémoire"; value: root.memory; detail: "Boutons ci-contre"; }
+                        Gauge { label: "Disque"; value: 94; detail: "1,88 To sur 2"; }
+                        Button { text: "−10 %"; variant: secondary; size: s; clicked => { root.memory = Math.max(0, root.memory - 10); } }
+                        Button { text: "+10 %"; variant: secondary; size: s; clicked => { root.memory = Math.min(100, root.memory + 10); } }
+                    }
+                    Caption { text: "Journaux"; }
+                    LogViewer { label: "Journaux du déploiement"; entries: root.logs; counts: root.log-counts; }
+                    Caption { text: "Arborescence"; }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        FileTree {
+                            label: "Fichiers du projet";
+                            rows: root.tree-rows;
+                            toggle(i) => { root.tree-toggle(i); }
+                            choose(i) => { root.tree-choose(i); }
+                        }
+                        Text {
+                            text: "Choisi : " + root.tree-choice + "\nFlèches pour se déplacer, droite et gauche pour ouvrir et fermer, Entrée pour choisir.";
+                            color: ChanTheme.text-muted;
+                            wrap: word-wrap;
+                        }
+                    }
+                    Caption { text: "Différences"; }
+                    DiffViewer { label: "deploy/panel.yaml"; lines: root.diff; added: root.diff-added; removed: root.diff-removed; }
                 }
             }
         }

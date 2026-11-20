@@ -6,6 +6,7 @@ use slint::{ComponentHandle, Model, SharedString, VecModel};
 
 slint::include_modules!();
 include!("shared/uploads.rs");
+include!("shared/data.rs");
 
 const COMMANDS: [(&str, &str, &str); 4] = [
     ("Nouveau déploiement", "Deploy", "Actions"),
@@ -102,6 +103,16 @@ fn main() -> Result<(), slint::PlatformError> {
         if std::env::var("GALERIE_SOMBRE").is_ok() {
             galerie.global::<ChanTheme>().set_dark(true);
         }
+        // GALERIE_DEFILER=n[,m…] : défile de n pixels (puis m…) avant la capture, pour voir le bas de la galerie.
+        if let Ok(steps) = std::env::var("GALERIE_DEFILER") {
+            let weak = galerie.as_weak();
+            slint::Timer::single_shot(std::time::Duration::from_millis(300), move || {
+                let at = slint::LogicalPosition::new(500.0, 400.0);
+                for dy in steps.split(',').filter_map(|v| v.trim().parse::<f32>().ok()) {
+                    weak.unwrap().window().dispatch_event(slint::platform::WindowEvent::PointerScrolled { position: at, delta_x: 0.0, delta_y: -dy });
+                }
+            });
+        }
         let weak = galerie.as_weak();
         slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
             let g = weak.unwrap();
@@ -114,6 +125,7 @@ fn main() -> Result<(), slint::PlatformError> {
     }
 
     wire_uploads(&galerie);
+    wire_data(&galerie);
     galerie.run()
 }
 

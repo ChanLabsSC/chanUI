@@ -11,7 +11,7 @@ export const ICONS = [
   'bell', 'check', 'chevron-down', 'chevron-left', 'chevron-right', 'chevrons-left', 'circle-alert', 'circle-check',
   'circle-x', 'copy', 'ellipsis', 'file-text', 'folder-git-2', 'image', 'info', 'layers', 'link', 'mail',
   'message-square', 'music', 'pencil', 'plus', 'rocket', 'scroll-text', 'search', 'settings', 'sparkles', 'trash-2',
-  'triangle-alert', 'users', 'x', 'play', 'pause', 'volume-2', 'volume-x', 'upload', 'file',
+  'triangle-alert', 'users', 'x', 'play', 'pause', 'volume-2', 'volume-x', 'upload', 'file', 'trending-up', 'trending-down', 'folder', 'folder-open',
 ];
 
 const FONTS = [
