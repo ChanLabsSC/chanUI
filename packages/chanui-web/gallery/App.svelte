@@ -6,7 +6,10 @@
     Tooltip, TopBar, toast, updateToast, Accordion, AudioPlayer, ChatBubble, DropZone, type Upload,
     DiffViewer, FileTree, Gauge, LogViewer, StatCard, type LogEntry,
     DatePicker, TimeField, Stepper, Slider, TagInput, SortableList,
+    StatusPage, WelcomeScreen, ContextMenu, BottomTabs, BottomSheet, Tour, QrPairing, type StatusKind,
   } from '../src/lib';
+  import qrcode from 'qrcode-generator';
+  import { Bell as BellIcon, Home, LayoutGrid, User } from '@lucide/svelte';
   import Section from './Section.svelte';
 
   let theme = $state<'system' | 'light' | 'dark'>('system');
@@ -128,6 +131,24 @@
     { id: 'journal', label: 'Journal de vie' },
     { id: 'photos', label: 'Photos' },
   ]);
+
+  let statusKind = $state<StatusKind>('not-found');
+  let mobileTab = $state('accueil');
+  let sheetOpen = $state(false);
+  let tourOpen = $state(false);
+  let pairing = $state(makePairing());
+  // Code d'exemple : l'app réelle le reçoit de son serveur.
+  function makePairing() {
+    const digits = String(Math.floor(100000 + Math.random() * 900000));
+    const qr = qrcode(0, 'M');
+    qr.addData(`chan://appairage/${digits}`);
+    qr.make();
+    const n = qr.getModuleCount();
+    return {
+      code: `${digits.slice(0, 3)} ${digits.slice(3)}`,
+      matrix: Array.from({ length: n }, (_, y) => Array.from({ length: n }, (_, x) => qr.isDark(y, x))),
+    };
+  }
 
   const services = [
     { name: 'Panel de comptes', status: 'En ligne', tone: 'success' as const, version: '1.4.2', updated: 'il y a 2 h' },
@@ -451,6 +472,73 @@
     <h3>Liste réordonnable</h3>
     <SortableList label="Ordre de démarrage" bind:items={order} />
   </Section>
+
+  <Section title="Pages et mobile" note="Pages d’état, premier écran, menu contextuel, navigation et feuille du bas pour téléphone, visite guidée, appairage.">
+    <h3>Pages d’état</h3>
+    <Segmented label="Page affichée" bind:value={statusKind} options={[
+      { value: 'not-found', label: '404' }, { value: 'error', label: '500' }, { value: 'expired', label: 'Session' },
+      { value: 'forbidden', label: 'Accès' }, { value: 'no-vpn', label: 'VPN' },
+    ]} />
+    <div class="frame">
+      <StatusPage kind={statusKind} heading="h3"
+        steps={statusKind === 'no-vpn' ? ['Ouvre l’app NetBird.', 'Clique sur « Se connecter ».', 'Reviens ici et réessaie.'] : undefined}
+        detail={statusKind === 'error' ? 'Incident 7f3a-21c (exemple)' : undefined}>
+        {#snippet actions()}
+          {#if statusKind === 'expired'}<Button>Se reconnecter</Button>
+          {:else if statusKind === 'no-vpn' || statusKind === 'error'}<Button>Réessayer</Button>
+          {:else if statusKind === 'forbidden'}<Button variant="secondary">Retour</Button><Button>Demander l’accès</Button>
+          {:else}<Button>Retour à l’accueil</Button>{/if}
+        {/snippet}
+      </StatusPage>
+    </div>
+    <h3>Première connexion</h3>
+    <div class="frame">
+      <WelcomeScreen app="Chandeploy" title="Bienvenue" subtitle="Crée ton compte pour commencer. Tu pourras tout changer plus tard." heading="h3">
+        <TextField label="Nom affiché" placeholder="Ton prénom" />
+        <TextField label="Mot de passe" type="password" help="12 caractères au moins." />
+        <Button>Créer mon compte</Button>
+        {#snippet footer()}Compte invité par un administrateur (exemple).{/snippet}
+      </WelcomeScreen>
+    </div>
+    <h3>Menu contextuel</h3>
+    <ContextMenu items={[
+      { label: 'Ouvrir', icon: Layers, onselect: () => (lastAction = 'Ouvrir') },
+      { label: 'Copier le lien', icon: Link, shortcut: 'Ctrl C', onselect: () => (lastAction = 'Copier le lien') },
+      { label: 'Supprimer', icon: Trash2, danger: true, separator: true, onselect: () => (lastAction = 'Supprimer') },
+    ]}>
+      <button type="button" class="context-zone">Clic droit ici, appui long au doigt, ou touche Menu au clavier{lastAction ? ` (dernier choix : ${lastAction})` : ''}</button>
+    </ContextMenu>
+    <h3>Téléphone</h3>
+    <div class="phone">
+      <div class="phone-body">
+        <p class="muted">Onglet : {mobileTab}</p>
+        <Button onclick={() => (sheetOpen = true)}>Ouvrir la feuille du bas</Button>
+      </div>
+      <BottomTabs label="Navigation mobile" fixed={false} bind:current={mobileTab} tabs={[
+        { id: 'accueil', label: 'Accueil', icon: Home },
+        { id: 'apps', label: 'Apps', icon: LayoutGrid },
+        { id: 'alertes', label: 'Alertes', icon: BellIcon, badge: 3 },
+        { id: 'compte', label: 'Compte', icon: User },
+      ]} />
+    </div>
+    <BottomSheet bind:open={sheetOpen} title="Partager le service">
+      <p class="muted">Glisse la poignée vers le bas, touche le fond ou appuie sur Échap pour fermer.</p>
+      <div class="row" style="margin-top: 16px">
+        <Button variant="secondary" onclick={() => (sheetOpen = false)}>Annuler</Button>
+        <Button onclick={() => (sheetOpen = false)}>Copier le lien</Button>
+      </div>
+    </BottomSheet>
+    <h3>Visite guidée</h3>
+    <div class="row"><Button variant="secondary" onclick={() => (tourOpen = true)}>Lancer la visite</Button></div>
+    <Tour bind:open={tourOpen} steps={[
+      { target: 'header .chanui-field', title: 'Le thème', text: 'Choisis clair, sombre, ou laisse le système décider.' },
+      { target: '.shell', title: 'La navigation', text: 'La barre latérale se replie pour laisser de la place au contenu.' },
+      { target: '.phone', title: 'Sur téléphone', text: 'Les onglets du bas remplacent la barre latérale.' },
+    ]} />
+    <h3>Appairage</h3>
+    <QrPairing matrix={pairing.matrix} code={pairing.code} expiresIn={120} onrenew={() => (pairing = makePairing())}
+      instructions="Scanne ce code avec l’app Chanbeep, ou tape le code ci-dessous." />
+  </Section>
 </main>
 
 <style>
@@ -481,6 +569,11 @@
   .gauges { gap: var(--chanui-space-24); }
   .slider input { accent-color: var(--chanui-color-accent); }
   .slider { display: flex; flex-direction: column; gap: 6px; max-width: 320px; font: var(--chanui-typography-label); }
+  .frame { border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-window); background: var(--chanui-color-background); overflow: hidden; }
+  .context-zone { width: 100%; min-height: 96px; padding: var(--chanui-space-24); border: 2px dashed var(--chanui-color-border-strong); border-radius: var(--chanui-radius-card); background: var(--chanui-color-sunken); color: var(--chanui-color-text-muted); font: var(--chanui-typography-label); cursor: context-menu; }
+  .context-zone:focus-visible { outline: none; box-shadow: var(--chanui-focus-ring); }
+  .phone { width: 390px; max-width: 100%; height: 560px; display: flex; flex-direction: column; border: 8px solid var(--chanui-color-border-strong); border-radius: 44px; overflow: hidden; background: var(--chanui-color-background); }
+  .phone-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--chanui-space-16); }
   .chat { padding: var(--chanui-space-16); border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-card); background: var(--chanui-color-surface); }
   .muted { margin: 0; color: var(--chanui-color-text-muted); }
   h1 {

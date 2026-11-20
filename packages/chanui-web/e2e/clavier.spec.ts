@@ -271,3 +271,71 @@ test('liste réordonnable : au clavier puis à la souris', async ({ page }) => {
   await page.waitForTimeout(400);
   expect((await names())[0]).toContain('Photos');
 });
+
+test('pages d’état : bascule entre les cas', async ({ page }) => {
+  await page.getByRole('radio', { name: 'VPN' }).click();
+  await expect(page.getByRole('heading', { name: 'Pas de connexion au VPN' })).toBeVisible();
+  await expect(page.getByText('Ouvre l’app NetBird.')).toBeVisible();
+  await page.getByRole('radio', { name: 'Session' }).click();
+  await expect(page.getByRole('button', { name: 'Se reconnecter' })).toBeVisible();
+});
+
+test('menu contextuel : clic droit, flèches, Échap ; touche clavier', async ({ page }) => {
+  const zone = page.getByRole('button', { name: /Clic droit ici/ });
+  await zone.click({ button: 'right' });
+  await expect(page.getByRole('menuitem', { name: 'Ouvrir' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('menuitem', { name: /Copier le lien/ })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Menu contextuel' })).toHaveCount(0);
+  await zone.focus();
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Supprimer' }).click();
+  await expect(zone).toContainText('dernier choix : Supprimer');
+});
+
+test('onglets du bas : page courante', async ({ page }) => {
+  const nav = page.getByRole('navigation', { name: 'Navigation mobile' });
+  await nav.getByRole('link', { name: /Alertes/ }).click();
+  await expect(nav.getByRole('link', { name: /Alertes/ })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByText('Onglet : alertes')).toBeVisible();
+});
+
+test('feuille du bas : Échap, puis glisser vers le bas', async ({ page }) => {
+  const open = page.getByRole('button', { name: 'Ouvrir la feuille du bas' });
+  await open.click();
+  const sheet = page.getByRole('dialog', { name: 'Partager le service' });
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(open).toBeFocused();
+  await open.click();
+  await expect(sheet).toBeVisible();
+  const handle = sheet.locator('.grab');
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 60, { steps: 2 });
+  await page.mouse.up();
+  await expect(sheet).toBeHidden();
+});
+
+test('visite guidée : suivant, précédent, terminer', async ({ page }) => {
+  const start = page.getByRole('button', { name: 'Lancer la visite' });
+  await start.click();
+  const card = page.getByRole('dialog', { name: 'Le thème' });
+  await expect(card).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Suivant' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'La navigation' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'La navigation' }).getByRole('button', { name: 'Suivant' }).click();
+  await page.getByRole('dialog', { name: 'Sur téléphone' }).getByRole('button', { name: 'Terminer' }).click();
+  await expect(page.getByRole('dialog', { name: 'Sur téléphone' })).toHaveCount(0);
+  await expect(start).toBeFocused();
+});
+
+test('appairage : code QR et code à taper', async ({ page }) => {
+  await expect(page.getByRole('img', { name: 'Code QR à scanner' })).toBeVisible();
+  await expect(page.locator('.chanui-qr .code')).toHaveText(/^\d{3} \d{3}$/);
+  await expect(page.getByRole('timer')).toContainText('Expire dans');
+});

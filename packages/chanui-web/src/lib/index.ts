@@ -61,3 +61,12 @@ export { default as Stepper } from './components/Stepper.svelte';
 export { default as Slider } from './components/Slider.svelte';
 export { default as TagInput } from './components/TagInput.svelte';
 export { default as SortableList } from './components/SortableList.svelte';
+
+// Pages et mobile
+export { default as StatusPage, type StatusKind } from './components/StatusPage.svelte';
+export { default as WelcomeScreen } from './components/WelcomeScreen.svelte';
+export { default as ContextMenu } from './components/ContextMenu.svelte';
+export { default as BottomTabs, type BottomTab } from './components/BottomTabs.svelte';
+export { default as BottomSheet } from './components/BottomSheet.svelte';
+export { default as Tour, type TourStep } from './components/Tour.svelte';
+export { default as QrPairing } from './components/QrPairing.svelte';
