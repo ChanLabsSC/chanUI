@@ -1,0 +1,184 @@
+/* Généré par tokens/generate.mjs depuis tokens/tokens.json. Ne pas modifier à la main. */
+
+:root {
+  color-scheme: light;
+  --chanui-font-family-sans: "Nunito", system-ui, sans-serif;
+  --chanui-font-family-mono: "JetBrains Mono", monospace;
+  --chanui-font-weight-regular: 400;
+  --chanui-font-weight-medium: 600;
+  --chanui-font-weight-bold: 700;
+  --chanui-typography-title1: 700 32px/1.2 var(--chanui-font-family-sans);
+  --chanui-typography-title2: 700 26px/1.2 var(--chanui-font-family-sans);
+  --chanui-typography-title3: 700 20px/1.3 var(--chanui-font-family-sans);
+  --chanui-typography-body: 400 15px/1.5 var(--chanui-font-family-sans);
+  --chanui-typography-body-bold: 700 15px/1.5 var(--chanui-font-family-sans);
+  --chanui-typography-label: 600 14px/1.4 var(--chanui-font-family-sans);
+  --chanui-typography-small: 400 13px/1.4 var(--chanui-font-family-sans);
+  --chanui-typography-mono: 400 12px/1.5 var(--chanui-font-family-mono);
+  --chanui-space-4: 4px;
+  --chanui-space-8: 8px;
+  --chanui-space-12: 12px;
+  --chanui-space-16: 16px;
+  --chanui-space-24: 24px;
+  --chanui-space-32: 32px;
+  --chanui-space-48: 48px;
+  --chanui-radius-field: 10px;
+  --chanui-radius-input: 14px;
+  --chanui-radius-card: 20px;
+  --chanui-radius-window: 24px;
+  --chanui-radius-sheet: 28px;
+  --chanui-radius-pill: 999px;
+  --chanui-size-control-s: 36px;
+  --chanui-size-control-m: 44px;
+  --chanui-size-control-l: 52px;
+  --chanui-size-touch-min: 44px;
+  --chanui-size-icon-s: 16px;
+  --chanui-size-icon-m: 18px;
+  --chanui-size-icon-l: 20px;
+  --chanui-size-icon-xl: 24px;
+  --chanui-size-sidebar-open: 264px;
+  --chanui-size-sidebar-collapsed: 76px;
+  --chanui-size-sidebar-item: 48px;
+  --chanui-size-sidebar-gap: 4px;
+  --chanui-size-calendar-cell: 44px;
+  --chanui-size-toast-width: 380px;
+  --chanui-size-toast-height: 76px;
+  --chanui-size-toast-stack-gap: 10px;
+  --chanui-size-focus-ring-gap: 3px;
+  --chanui-size-focus-ring-width: 2px;
+  --chanui-motion-duration-press: 150ms;
+  --chanui-motion-duration-base: 240ms;
+  --chanui-motion-duration-slow: 360ms;
+  --chanui-motion-duration-slower: 560ms;
+  --chanui-motion-duration-loop: 2000ms;
+  --chanui-motion-duration-stagger: 70ms;
+  --chanui-motion-easing-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --chanui-motion-easing-enter: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --chanui-motion-easing-exit: cubic-bezier(0.45, 0, 0.55, 1);
+  --chanui-motion-easing-breathe: cubic-bezier(0.37, 0, 0.63, 1);
+  --chanui-motion-rules-press-scale: 0.95;
+  --chanui-motion-rules-hover-lift: -3px;
+  --chanui-motion-toast-stack-auto-dismiss: 7000ms;
+  --chanui-motion-toast-stack-collapsed-offset: 10px;
+  --chanui-motion-toast-stack-collapsed-scale-step: 0.05;
+  --chanui-motion-toast-stack-collapsed-opacity-0: 1;
+  --chanui-motion-toast-stack-collapsed-opacity-1: 0.85;
+  --chanui-motion-toast-stack-collapsed-opacity-2: 0.6;
+  --chanui-motion-toast-stack-collapsed-opacity-3: 0.35;
+  --chanui-motion-toast-stack-max-visible: 4;
+  --chanui-breakpoint-phone: 390px;
+  --chanui-breakpoint-tablet: 768px;
+  --chanui-breakpoint-desktop: 1280px;
+  --chanui-color-background: #FAF7F2;
+  --chanui-color-bar: #FFFFFF;
+  --chanui-color-surface: #FFFFFF;
+  --chanui-color-sunken: #F3EDE3;
+  --chanui-color-input: #FFFFFF;
+  --chanui-color-active: #F0E7DA;
+  --chanui-color-border: #EAE3D8;
+  --chanui-color-border-strong: #D6CCBC;
+  --chanui-color-text: #2A2622;
+  --chanui-color-text-muted: #6B635A;
+  --chanui-color-accent: #B94A25;
+  --chanui-color-accent-hover: #A3401F;
+  --chanui-color-accent-soft: #F7E3D9;
+  --chanui-color-accent-text: #9E3C1B;
+  --chanui-color-on-accent: #FFFFFF;
+  --chanui-color-danger: #B3261E;
+  --chanui-color-danger-hover: #9C1F18;
+  --chanui-color-on-danger: #FFFFFF;
+  --chanui-color-danger-text: #A4321C;
+  --chanui-color-success-background: #DDF3E4;
+  --chanui-color-success-text: #1E6B3A;
+  --chanui-color-warning-background: #FCEBC8;
+  --chanui-color-warning-text: #8A5200;
+  --chanui-color-error-background: #FBDAD3;
+  --chanui-color-error-text: #A4321C;
+  --chanui-color-info-background: #DCE8F7;
+  --chanui-color-info-text: #1F4E8C;
+  --chanui-shadow-card: 0 1px 2px rgba(60,40,20,0.06);
+  --chanui-shadow-popover: 0 12px 32px rgba(60,40,20,0.16);
+  --chanui-shadow-overlay: rgba(42,38,34,0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-chanui-theme="light"]) {
+    color-scheme: dark;
+    --chanui-color-background: #1A1613;
+    --chanui-color-bar: #211C18;
+    --chanui-color-surface: #26201B;
+    --chanui-color-sunken: #1F1A16;
+    --chanui-color-input: #1F1A16;
+    --chanui-color-active: #342B24;
+    --chanui-color-border: #3A312A;
+    --chanui-color-border-strong: #52463C;
+    --chanui-color-text: #F3ECE3;
+    --chanui-color-text-muted: #A89C8F;
+    --chanui-color-accent: #E9805B;
+    --chanui-color-accent-hover: #F09574;
+    --chanui-color-accent-soft: #3A2418;
+    --chanui-color-accent-text: #F2A184;
+    --chanui-color-on-accent: #1A1613;
+    --chanui-color-danger: #FF9A87;
+    --chanui-color-danger-hover: #FFB2A3;
+    --chanui-color-on-danger: #1A1613;
+    --chanui-color-danger-text: #FF9A87;
+    --chanui-color-success-background: #1F3A2A;
+    --chanui-color-success-text: #7DD9A0;
+    --chanui-color-warning-background: #3D3115;
+    --chanui-color-warning-text: #F2C46B;
+    --chanui-color-error-background: #442019;
+    --chanui-color-error-text: #FF9A87;
+    --chanui-color-info-background: #1D2E45;
+    --chanui-color-info-text: #8FBBF2;
+    --chanui-shadow-card: 0 1px 2px rgba(0,0,0,0.35);
+    --chanui-shadow-popover: 0 16px 40px rgba(0,0,0,0.55);
+    --chanui-shadow-overlay: rgba(0,0,0,0.6);
+  }
+}
+
+:root[data-chanui-theme="dark"] {
+  color-scheme: dark;
+  --chanui-color-background: #1A1613;
+  --chanui-color-bar: #211C18;
+  --chanui-color-surface: #26201B;
+  --chanui-color-sunken: #1F1A16;
+  --chanui-color-input: #1F1A16;
+  --chanui-color-active: #342B24;
+  --chanui-color-border: #3A312A;
+  --chanui-color-border-strong: #52463C;
+  --chanui-color-text: #F3ECE3;
+  --chanui-color-text-muted: #A89C8F;
+  --chanui-color-accent: #E9805B;
+  --chanui-color-accent-hover: #F09574;
+  --chanui-color-accent-soft: #3A2418;
+  --chanui-color-accent-text: #F2A184;
+  --chanui-color-on-accent: #1A1613;
+  --chanui-color-danger: #FF9A87;
+  --chanui-color-danger-hover: #FFB2A3;
+  --chanui-color-on-danger: #1A1613;
+  --chanui-color-danger-text: #FF9A87;
+  --chanui-color-success-background: #1F3A2A;
+  --chanui-color-success-text: #7DD9A0;
+  --chanui-color-warning-background: #3D3115;
+  --chanui-color-warning-text: #F2C46B;
+  --chanui-color-error-background: #442019;
+  --chanui-color-error-text: #FF9A87;
+  --chanui-color-info-background: #1D2E45;
+  --chanui-color-info-text: #8FBBF2;
+  --chanui-shadow-card: 0 1px 2px rgba(0,0,0,0.35);
+  --chanui-shadow-popover: 0 16px 40px rgba(0,0,0,0.55);
+  --chanui-shadow-overlay: rgba(0,0,0,0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --chanui-motion-duration-press: 0.01ms;
+    --chanui-motion-duration-base: 0.01ms;
+    --chanui-motion-duration-slow: 0.01ms;
+    --chanui-motion-duration-slower: 0.01ms;
+    --chanui-motion-duration-loop: 0.01ms;
+    --chanui-motion-duration-stagger: 0.01ms;
+  }
+}
+

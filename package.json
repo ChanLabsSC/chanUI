@@ -1,0 +1,10 @@
+{
+  "name": "chanui-monorepo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "tokens": "node tokens/generate.mjs",
+    "tokens:check": "node tokens/generate.mjs --check",
+    "test": "node --test tokens/*.test.mjs"
+  }
+}

@@ -1,0 +1,148 @@
+// Généré par tokens/generate.mjs depuis tokens/tokens.json. Ne pas modifier à la main.
+import { Palette } from "std-widgets.slint";
+
+export global ChanTheme {
+    in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+    // À brancher sur le réglage « réduire les animations » du système.
+    in-out property <bool> reduced-motion: false;
+    out property <color> background: dark ? #1A1613 : #FAF7F2;
+    out property <color> bar: dark ? #211C18 : #FFFFFF;
+    out property <color> surface: dark ? #26201B : #FFFFFF;
+    out property <color> sunken: dark ? #1F1A16 : #F3EDE3;
+    out property <color> input: dark ? #1F1A16 : #FFFFFF;
+    out property <color> active: dark ? #342B24 : #F0E7DA;
+    out property <color> border: dark ? #3A312A : #EAE3D8;
+    out property <color> border-strong: dark ? #52463C : #D6CCBC;
+    out property <color> text: dark ? #F3ECE3 : #2A2622;
+    out property <color> text-muted: dark ? #A89C8F : #6B635A;
+    out property <color> accent: dark ? #E9805B : #B94A25;
+    out property <color> accent-hover: dark ? #F09574 : #A3401F;
+    out property <color> accent-soft: dark ? #3A2418 : #F7E3D9;
+    out property <color> accent-text: dark ? #F2A184 : #9E3C1B;
+    out property <color> on-accent: dark ? #1A1613 : #FFFFFF;
+    out property <color> danger: dark ? #FF9A87 : #B3261E;
+    out property <color> danger-hover: dark ? #FFB2A3 : #9C1F18;
+    out property <color> on-danger: dark ? #1A1613 : #FFFFFF;
+    out property <color> danger-text: dark ? #FF9A87 : #A4321C;
+    out property <color> success-background: dark ? #1F3A2A : #DDF3E4;
+    out property <color> success-text: dark ? #7DD9A0 : #1E6B3A;
+    out property <color> warning-background: dark ? #3D3115 : #FCEBC8;
+    out property <color> warning-text: dark ? #F2C46B : #8A5200;
+    out property <color> error-background: dark ? #442019 : #FBDAD3;
+    out property <color> error-text: dark ? #FF9A87 : #A4321C;
+    out property <color> info-background: dark ? #1D2E45 : #DCE8F7;
+    out property <color> info-text: dark ? #8FBBF2 : #1F4E8C;
+    out property <length> shadow-card-x: dark ? 0px : 0px;
+    out property <length> shadow-card-y: dark ? 1px : 1px;
+    out property <length> shadow-card-blur: dark ? 2px : 2px;
+    out property <color> shadow-card-color: dark ? #00000059 : #3c28140f;
+    out property <length> shadow-popover-x: dark ? 0px : 0px;
+    out property <length> shadow-popover-y: dark ? 16px : 12px;
+    out property <length> shadow-popover-blur: dark ? 40px : 32px;
+    out property <color> shadow-popover-color: dark ? #0000008c : #3c281429;
+    out property <color> shadow-overlay: dark ? #00000099 : #2a262273;
+}
+
+export global ChanFont {
+    out property <string> family-sans: "Nunito";
+    out property <string> family-mono: "JetBrains Mono";
+    out property <int> weight-regular: 400;
+    out property <int> weight-medium: 600;
+    out property <int> weight-bold: 700;
+}
+
+export global ChanType {
+    out property <string> title1-family: "Nunito";
+    out property <length> title1-size: 32px;
+    out property <int> title1-weight: 700;
+    out property <string> title2-family: "Nunito";
+    out property <length> title2-size: 26px;
+    out property <int> title2-weight: 700;
+    out property <string> title3-family: "Nunito";
+    out property <length> title3-size: 20px;
+    out property <int> title3-weight: 700;
+    out property <string> body-family: "Nunito";
+    out property <length> body-size: 15px;
+    out property <int> body-weight: 400;
+    out property <string> body-bold-family: "Nunito";
+    out property <length> body-bold-size: 15px;
+    out property <int> body-bold-weight: 700;
+    out property <string> label-family: "Nunito";
+    out property <length> label-size: 14px;
+    out property <int> label-weight: 600;
+    out property <string> small-family: "Nunito";
+    out property <length> small-size: 13px;
+    out property <int> small-weight: 400;
+    out property <string> mono-family: "JetBrains Mono";
+    out property <length> mono-size: 12px;
+    out property <int> mono-weight: 400;
+}
+
+export global ChanSpace {
+    out property <length> space-4: 4px;
+    out property <length> space-8: 8px;
+    out property <length> space-12: 12px;
+    out property <length> space-16: 16px;
+    out property <length> space-24: 24px;
+    out property <length> space-32: 32px;
+    out property <length> space-48: 48px;
+}
+
+export global ChanRadius {
+    out property <length> field: 10px;
+    out property <length> input: 14px;
+    out property <length> card: 20px;
+    out property <length> window: 24px;
+    out property <length> sheet: 28px;
+    out property <length> pill: 999px;
+}
+
+export global ChanSize {
+    out property <length> control-s: 36px;
+    out property <length> control-m: 44px;
+    out property <length> control-l: 52px;
+    out property <length> touch-min: 44px;
+    out property <length> icon-s: 16px;
+    out property <length> icon-m: 18px;
+    out property <length> icon-l: 20px;
+    out property <length> icon-xl: 24px;
+    out property <length> sidebar-open: 264px;
+    out property <length> sidebar-collapsed: 76px;
+    out property <length> sidebar-item: 48px;
+    out property <length> sidebar-gap: 4px;
+    out property <length> calendar-cell: 44px;
+    out property <length> toast-width: 380px;
+    out property <length> toast-height: 76px;
+    out property <length> toast-stack-gap: 10px;
+    out property <length> focus-ring-gap: 3px;
+    out property <length> focus-ring-width: 2px;
+}
+
+export global ChanMotion {
+    out property <duration> duration-press: ChanTheme.reduced-motion ? 0ms : 150ms;
+    out property <duration> duration-base: ChanTheme.reduced-motion ? 0ms : 240ms;
+    out property <duration> duration-slow: ChanTheme.reduced-motion ? 0ms : 360ms;
+    out property <duration> duration-slower: ChanTheme.reduced-motion ? 0ms : 560ms;
+    out property <duration> duration-loop: ChanTheme.reduced-motion ? 0ms : 2000ms;
+    out property <duration> duration-stagger: ChanTheme.reduced-motion ? 0ms : 70ms;
+    out property <easing> easing-soft: cubic-bezier(0.4, 0, 0.2, 1);
+    out property <easing> easing-enter: cubic-bezier(0.22, 0.61, 0.36, 1);
+    out property <easing> easing-exit: cubic-bezier(0.45, 0, 0.55, 1);
+    out property <easing> easing-breathe: cubic-bezier(0.37, 0, 0.63, 1);
+    out property <float> rules-press-scale: 0.95;
+    out property <length> rules-hover-lift: -3px;
+    out property <duration> toast-stack-auto-dismiss: ChanTheme.reduced-motion ? 0ms : 7000ms;
+    out property <length> toast-stack-collapsed-offset: 10px;
+    out property <float> toast-stack-collapsed-scale-step: 0.05;
+    out property <float> toast-stack-collapsed-opacity-0: 1;
+    out property <float> toast-stack-collapsed-opacity-1: 0.85;
+    out property <float> toast-stack-collapsed-opacity-2: 0.6;
+    out property <float> toast-stack-collapsed-opacity-3: 0.35;
+    out property <float> toast-stack-max-visible: 4;
+}
+
+export global ChanBreakpoint {
+    out property <length> phone: 390px;
+    out property <length> tablet: 768px;
+    out property <length> desktop: 1280px;
+}
