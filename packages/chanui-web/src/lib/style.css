@@ -1,0 +1,128 @@
+/* Base de ChanUI : polices embarquées, tokens, fond de page, anneau de focus. */
+@import '@fontsource/nunito/400.css';
+@import '@fontsource/nunito/600.css';
+@import '@fontsource/nunito/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '../tokens.css';
+
+:root {
+  /* Anneau de focus : un anneau de fond puis un anneau d'accent (tailles dans les tokens). */
+  --chanui-focus-ring:
+    0 0 0 var(--chanui-size-focus-ring-gap) var(--chanui-color-background),
+    0 0 0 calc(var(--chanui-size-focus-ring-gap) + var(--chanui-size-focus-ring-width)) var(--chanui-color-accent);
+}
+
+:where(body) {
+  margin: 0;
+  background: var(--chanui-color-background);
+  color: var(--chanui-color-text);
+  font: var(--chanui-typography-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+:where(code, kbd, pre, samp) {
+  font-family: var(--chanui-font-family-mono);
+}
+
+/* Texte lu par les lecteurs d'écran seulement. */
+.chanui-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@keyframes chanui-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes chanui-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Boucles supprimées, états finaux conservés. */
+  *, *::before, *::after {
+    animation-iteration-count: 1 !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Champs (partagé par TextField, TextArea, Select) ---------- */
+.chanui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.chanui-field-label {
+  font: var(--chanui-typography-label);
+}
+.chanui-field-help {
+  font: var(--chanui-typography-small);
+  color: var(--chanui-color-text-muted);
+}
+.chanui-field-error {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font: var(--chanui-typography-small);
+  color: var(--chanui-color-danger-text);
+}
+.chanui-field-box {
+  position: relative;
+}
+.chanui-field-icon {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  display: flex;
+  color: var(--chanui-color-text-muted);
+  pointer-events: none;
+}
+.chanui-control {
+  width: 100%;
+  box-sizing: border-box;
+  height: var(--chanui-size-control-m);
+  padding: 0 14px;
+  border: 1px solid var(--chanui-color-border-strong);
+  border-radius: var(--chanui-radius-input);
+  background: var(--chanui-color-input);
+  color: var(--chanui-color-text);
+  font: var(--chanui-typography-body);
+  transition:
+    border-color var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft),
+    box-shadow var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft);
+}
+.chanui-control::placeholder {
+  color: var(--chanui-color-text-muted);
+}
+.chanui-control:hover:not(:disabled) {
+  border-color: var(--chanui-color-text-muted);
+}
+.chanui-control:focus-visible {
+  outline: none;
+  border-color: var(--chanui-color-accent);
+  box-shadow: 0 0 0 3px var(--chanui-color-accent-soft);
+}
+.chanui-control[aria-invalid='true'] {
+  border-color: var(--chanui-color-danger-text);
+}
+.chanui-control:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+textarea.chanui-control {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 14px;
+  resize: vertical;
+}
+select.chanui-control {
+  appearance: none;
+  padding-right: 40px;
+  cursor: pointer;
+}

@@ -1,0 +1,21 @@
+/** Textes internes des composants. Les textes métier sont passés par l'app. */
+export const fr = {
+  close: 'Fermer',
+  loading: 'Chargement',
+  notifications: 'Notifications',
+  collapseMenu: 'Réduire le menu',
+  expandMenu: 'Agrandir le menu',
+  breadcrumb: 'Fil d’Ariane',
+  pagination: 'Pagination',
+  previous: 'Précédent',
+  next: 'Suivant',
+  page: 'Page {n}',
+  searchEverywhere: 'Rechercher partout…',
+  search: 'Rechercher',
+  noResults: 'Aucun résultat',
+  commandPalette: 'Palette de commandes',
+  moreActions: 'Plus d’actions',
+  applications: 'Applications',
+  mainNavigation: 'Navigation principale',
+  required: 'obligatoire',
+};

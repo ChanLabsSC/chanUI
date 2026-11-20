@@ -1,0 +1,318 @@
+<script lang="ts">
+  import { Bell, Copy, FileText, FolderGit2, Image, Layers, Link, Mail, MessageSquare, MoreHorizontal, Music, Pencil, Plus, Rocket, ScrollText, Search, Settings, Trash2, Users, X } from '@lucide/svelte';
+  import {
+    Alert, Avatar, AvatarGroup, Badge, Breadcrumb, Button, Card, Checkbox, CommandPalette, EmptyState, List, Menu, Modal,
+    Pagination, ProgressBar, Radio, Segmented, Select, Sidebar, Skeleton, Switch, Table, Tabs, TextArea, TextField, Toaster,
+    Tooltip, TopBar, toast, updateToast,
+  } from '../src/lib';
+  import Section from './Section.svelte';
+
+  let theme = $state<'system' | 'light' | 'dark'>('system');
+  $effect(() => {
+    if (theme === 'system') document.documentElement.removeAttribute('data-chanui-theme');
+    else document.documentElement.setAttribute('data-chanui-theme', theme);
+  });
+
+  let email = $state('nathan@');
+  let env = $state('prod');
+  let option = $state('a');
+  let notify = $state(true);
+  let loading = $state(false);
+  let tab = $state('apercu');
+  let period = $state('jour');
+  let page = $state(1);
+  let collapsed = $state(false);
+  let current = $state('deploy');
+  let confirmOpen = $state(false);
+  let paletteOpen = $state(false);
+  let lastAction = $state('');
+
+  function showProgressToast() {
+    let progress = 0;
+    const id = toast({ title: 'Déploiement en cours', description: 'Construction de l’image…', tone: 'accent', progress, duration: 0 });
+    const timer = setInterval(() => {
+      progress += 20;
+      updateToast(id, { progress });
+      if (progress >= 100) {
+        clearInterval(timer);
+        updateToast(id, { title: 'Déploiement terminé', description: 'Le service est en ligne.', tone: 'success', progress: undefined });
+      }
+    }, 600);
+  }
+
+  const services = [
+    { name: 'Panel de comptes', status: 'En ligne', tone: 'success' as const, version: '1.4.2', updated: 'il y a 2 h' },
+    { name: 'Serveur MCP', status: 'En cours', tone: 'warning' as const, version: '0.3.0', updated: 'à l’instant' },
+    { name: 'Journal de vie', status: 'Échec', tone: 'error' as const, version: '0.8.1', updated: 'il y a 3 j' },
+  ];
+</script>
+
+<Toaster />
+<CommandPalette bind:open={paletteOpen} groups={[
+  { label: 'Actions', items: [
+    { id: 'new', label: 'Nouveau déploiement', hint: 'Deploy', icon: Plus, onselect: () => (lastAction = 'Nouveau déploiement') },
+    { id: 'logs', label: 'Ouvrir les journaux', hint: 'Deploy', icon: ScrollText, onselect: () => (lastAction = 'Ouvrir les journaux') },
+  ] },
+  { label: 'Résultats', items: [
+    { id: 'panel', label: 'Panel de comptes', hint: 'Deploy', icon: Rocket, onselect: () => (lastAction = 'Panel de comptes') },
+    { id: 'reglages', label: 'Réglages', hint: 'Chan', icon: Settings, onselect: () => (lastAction = 'Réglages') },
+  ] },
+]} />
+
+<main>
+  <header>
+    <div>
+      <h1>Galerie ChanUI</h1>
+      <p class="intro">Les noms, versions et chiffres affichés sont des données d’exemple.</p>
+    </div>
+    <Select label="Thème" bind:value={theme}
+      options={[{ value: 'system', label: 'Système' }, { value: 'light', label: 'Clair' }, { value: 'dark', label: 'Sombre' }]} />
+  </header>
+
+  <Section title="Boutons" note="Pilule, texte en gras. Une seule action primaire par zone. Maintiens un bouton appuyé pour voir l’appui.">
+    <h3>Variantes</h3>
+    <div class="row">
+      <Button>Primaire</Button>
+      <Button variant="secondary">Secondaire</Button>
+      <Button variant="ghost">Discret</Button>
+      <Button variant="danger">Supprimer</Button>
+    </div>
+    <h3>Tailles</h3>
+    <div class="row">
+      <Button size="s">Petit</Button>
+      <Button>Moyen</Button>
+      <Button size="l">Grand</Button>
+    </div>
+    <h3>États</h3>
+    <div class="row">
+      <Button>Normal</Button>
+      <Button disabled>Désactivé</Button>
+      <Button {loading} onclick={() => { loading = true; setTimeout(() => (loading = false), 2000); }}>
+        {loading ? 'Envoi' : 'Envoyer'}
+      </Button>
+    </div>
+    <h3>Avec icône</h3>
+    <div class="row">
+      <Button icon={Plus}>Nouveau</Button>
+      <Button variant="danger" icon={Trash2}>Supprimer</Button>
+      <Button variant="secondary" icon={Copy}>Copier</Button>
+      <Button variant="secondary" icon={Copy} label="Copier" />
+      <Button variant="ghost" icon={X} label="Fermer" />
+    </div>
+  </Section>
+
+  <Section title="Champs de saisie" note="Hauteur 44 px, rayon 14 px, anneau doux au focus.">
+    <div class="grid">
+      <TextField label="Nom du service" placeholder="ex. panel-comptes" />
+      <TextField label="Adresse e-mail" type="email" bind:value={email} error="Adresse incomplète." />
+      <TextField label="Identifiant" value="chan-001" disabled />
+      <TextField label="Recherche" icon={Search} placeholder="Rechercher partout" />
+      <TextField label="Domaine" value="int.exemple.fr" help="Utilisé en interne via le VPN." />
+      <Select label="Environnement" bind:value={env}
+        options={[{ value: 'prod', label: 'Production' }, { value: 'test', label: 'Test' }, { value: 'local', label: 'Local' }]} />
+      <TextArea label="Description" placeholder="Décris le service en une phrase" />
+    </div>
+  </Section>
+
+  <Section title="Choix">
+    <h3>Cases à cocher</h3>
+    <div class="row">
+      <Checkbox>Non coché</Checkbox>
+      <Checkbox checked>Coché</Checkbox>
+      <Checkbox disabled>Désactivé</Checkbox>
+    </div>
+    <h3>Boutons radio</h3>
+    <div class="row" role="radiogroup" aria-label="Option">
+      <Radio name="opt" value="a" bind:group={option}>Option A</Radio>
+      <Radio name="opt" value="b" bind:group={option}>Option B</Radio>
+      <Radio name="opt-x" value="x" disabled>Désactivé</Radio>
+    </div>
+    <h3>Interrupteurs</h3>
+    <div class="row">
+      <Switch bind:checked={notify}>Notifications</Switch>
+      <Switch>Désactivé</Switch>
+      <Switch checked disabled>Verrouillé</Switch>
+    </div>
+  </Section>
+
+  <Section title="Retours" note="Toasts en bas à droite : la fermeture automatique se met en pause au survol et au focus.">
+    <h3>Toasts</h3>
+    <div class="row">
+      <Button variant="secondary" onclick={() => toast({ title: 'Déploiement terminé', description: 'Panel de comptes est en ligne.', tone: 'success' })}>Succès</Button>
+      <Button variant="secondary" onclick={() => toast({ title: 'Nouvelle version disponible', description: 'Une mise à jour est prête.', tone: 'info' })}>Info</Button>
+      <Button variant="secondary" onclick={() => toast({ title: 'Échec de la synchronisation', description: 'Le serveur ne répond pas.', tone: 'error', action: { label: 'Réessayer', onclick: () => {} } })}>Erreur avec action</Button>
+      <Button variant="secondary" onclick={showProgressToast}>Avec progression</Button>
+    </div>
+    <h3>Alertes</h3>
+    <Alert tone="success" title="Compte créé">Ton ami peut maintenant se connecter au panel.</Alert>
+    <Alert tone="info" title="Maintenance prévue">Les services redémarrent dimanche à 3 h.</Alert>
+    <Alert tone="warning" title="Certificat bientôt expiré">Il expire dans 6 jours.</Alert>
+    <Alert tone="error" title="Service injoignable">Vérifie que tu es connecté au VPN.</Alert>
+    <h3>Badges et compteurs</h3>
+    <div class="row">
+      <Badge tone="success">En ligne</Badge>
+      <Badge tone="warning">En cours</Badge>
+      <Badge tone="error">Échec</Badge>
+      <Badge tone="info">Nouveau</Badge>
+      <Badge tone="accent">Bêta</Badge>
+      <Badge>Brouillon</Badge>
+      <Badge tone="accent" count={3} label="3 notifications" />
+      <Badge tone="accent" count={12} label="12 notifications" />
+      <Badge count={140} label="140 messages" />
+    </div>
+    <h3>Progression</h3>
+    <div class="grid">
+      <ProgressBar label="Import des photos" value={30} />
+      <ProgressBar label="Sauvegarde" value={72} />
+      <ProgressBar label="Préparation" />
+    </div>
+    <h3>Squelette</h3>
+    <div class="skeleton-row" role="status" aria-busy="true" aria-label="Chargement de la liste">
+      <Skeleton circle width="44px" />
+      <div class="skeleton-lines"><Skeleton width="60%" /><Skeleton width="90%" /></div>
+    </div>
+    <h3>Infobulle</h3>
+    <div class="row">
+      <Tooltip text="Copier le lien">
+        {#snippet children(props)}<Button {...props} variant="secondary" icon={Link} label="Copier le lien" />{/snippet}
+      </Tooltip>
+      <Tooltip text="Envoyer par e-mail" placement="bottom">
+        {#snippet children(props)}<Button {...props} variant="secondary" icon={Mail} label="Envoyer par e-mail" />{/snippet}
+      </Tooltip>
+    </div>
+    <h3>État vide</h3>
+    <EmptyState icon={FolderGit2} title="Aucun déploiement" description="Connecte un dépôt Forgejo pour lancer ton premier déploiement.">
+      {#snippet action()}<Button icon={Plus}>Connecter un dépôt</Button>{/snippet}
+    </EmptyState>
+  </Section>
+
+  <Section title="Navigation" note="Barre du haut identique dans toutes les apps. La barre latérale se replie de 264 à 76 px.">
+    <div class="shell">
+      <Sidebar bind:collapsed bind:current heading="Rubriques" items={[
+        { id: 'deploy', label: 'Déploiements', icon: Rocket },
+        { id: 'photos', label: 'Photos', icon: Image },
+        { id: 'musique', label: 'Musique', icon: Music },
+        { id: 'messages', label: 'Messages', icon: MessageSquare },
+        { id: 'comptes', label: 'Comptes', icon: Users },
+      ]} />
+      <div class="shell-main">
+        <TopBar onsearch={() => (paletteOpen = true)} apps={[
+          { label: 'Deploy', href: '#deploy', current: true },
+          { label: 'Image', href: '#image' },
+          { label: 'Drome', href: '#drome' },
+        ]}>
+          {#snippet actions()}
+            <Button variant="ghost" icon={Bell} label="Notifications" />
+            <Avatar name="Nathan" size="s" />
+          {/snippet}
+        </TopBar>
+        <div class="shell-body">
+          <Breadcrumb items={[{ label: 'Chan', href: '#' }, { label: 'Deploy', href: '#' }, { label: 'Panel de comptes' }]} />
+          {#if lastAction}<p class="muted">Dernière commande : {lastAction}</p>{/if}
+        </div>
+      </div>
+    </div>
+    <h3>Onglets</h3>
+    <Tabs label="Détails du service" bind:selected={tab} tabs={[
+      { id: 'apercu', label: 'Aperçu' }, { id: 'journaux', label: 'Journaux' }, { id: 'variables', label: 'Variables' }, { id: 'historique', label: 'Historique' },
+    ]}>
+      {#snippet children(id)}<p class="muted">Contenu de l’onglet « {id} ».</p>{/snippet}
+    </Tabs>
+    <h3>Segments</h3>
+    <Segmented label="Période" bind:value={period} options={[{ value: 'jour', label: 'Jour' }, { value: 'semaine', label: 'Semaine' }, { value: 'mois', label: 'Mois' }]} />
+    <h3>Pagination</h3>
+    <Pagination bind:page pages={12} />
+    <h3>Menu, fenêtre, palette</h3>
+    <div class="row">
+      <Menu label="Actions" items={[
+        { label: 'Modifier', icon: Pencil, shortcut: 'E', onselect: () => (lastAction = 'Modifier') },
+        { label: 'Dupliquer', icon: Copy, shortcut: 'D', onselect: () => (lastAction = 'Dupliquer') },
+        { label: 'Ouvrir les journaux', icon: FileText, onselect: () => (lastAction = 'Ouvrir les journaux') },
+        { label: 'Supprimer', icon: Trash2, danger: true, separator: true, onselect: () => (confirmOpen = true) },
+      ]} />
+      <Button variant="danger" icon={Trash2} onclick={() => (confirmOpen = true)}>Supprimer…</Button>
+      <Button variant="secondary" icon={Search} onclick={() => (paletteOpen = true)}>Palette (Ctrl K)</Button>
+    </div>
+    <Modal bind:open={confirmOpen} icon={Trash2} title="Supprimer ce déploiement ?"
+      description="Le service « Journal de vie » sera arrêté. Cette action est définitive.">
+      {#snippet actions()}
+        <Button variant="secondary" onclick={() => (confirmOpen = false)}>Annuler</Button>
+        <Button variant="danger" onclick={() => { confirmOpen = false; toast({ title: 'Déploiement supprimé', tone: 'success' }); }}>Supprimer</Button>
+      {/snippet}
+    </Modal>
+  </Section>
+
+  <Section title="Contenu">
+    <h3>Cartes</h3>
+    <div class="grid">
+      <Card title="Carte simple">
+        <p class="muted">Titre, texte et une action.</p>
+        {#snippet footer()}<Button size="s" variant="secondary">Ouvrir</Button>{/snippet}
+      </Card>
+      <Card title="Carte lien" href="#carte">
+        <p class="muted">Toute la carte est cliquable et se soulève au survol.</p>
+      </Card>
+      <Card>
+        <p class="muted">Photos sauvegardées (exemple)</p>
+        <p class="stat">12 480</p>
+        <div><Badge tone="success">+214 cette semaine</Badge></div>
+      </Card>
+    </div>
+    <h3>Liste</h3>
+    <List label="Services" items={services} key={(s) => s.name}>
+      {#snippet row(s)}
+        <Avatar name={s.name} decorative />
+        <div class="chanui-list-main"><strong>{s.name}</strong><div class="chanui-list-sub">Mis à jour {s.updated}</div></div>
+        <Badge tone={s.tone}>{s.status}</Badge>
+        <Menu label="Plus d’actions sur {s.name}" icon={MoreHorizontal} align="end" items={[
+          { label: 'Ouvrir', icon: Layers, onselect: () => (lastAction = s.name) },
+        ]} />
+      {/snippet}
+    </List>
+    <h3>Avatars</h3>
+    <div class="row">
+      <Avatar name="Nathan" size="s" />
+      <Avatar name="Nathan" />
+      <Avatar name="Nathan" size="l" />
+      <AvatarGroup label="Membres" names={['Alice', 'Bruno', 'Chloé', 'David', 'Emma', 'Farid', 'Gaëlle']} />
+    </div>
+    <h3>Tableau</h3>
+    <Table caption="Services déployés" rows={services} key={(s) => s.name} columns={[
+      { key: 'name', label: 'Service' }, { key: 'status', label: 'Statut' }, { key: 'version', label: 'Version', muted: true }, { key: 'updated', label: 'Mise à jour', muted: true },
+    ]}>
+      {#snippet cell(row, col)}
+        {#if col.key === 'status'}<Badge tone={row.tone}>{row.status}</Badge>{:else}{row[col.key as keyof typeof row]}{/if}
+      {/snippet}
+    </Table>
+  </Section>
+</main>
+
+<style>
+  main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: var(--chanui-space-32) var(--chanui-space-16) var(--chanui-space-48);
+    display: flex;
+    flex-direction: column;
+    gap: var(--chanui-space-32);
+  }
+  header {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--chanui-space-16);
+    flex-wrap: wrap;
+  }
+  .intro { margin: 4px 0 0; color: var(--chanui-color-text-muted); }
+  .shell { display: flex; height: 560px; border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-card); overflow: hidden; }
+  .shell-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .shell-body { padding: var(--chanui-space-24); }
+  .skeleton-row { display: flex; gap: 14px; align-items: center; }
+  .skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: var(--chanui-space-8); }
+  .stat { margin: 0; font: var(--chanui-typography-title1); font-size: 34px; }
+  .muted { margin: 0; color: var(--chanui-color-text-muted); }
+  h1 {
+    margin: 0;
+    font: var(--chanui-typography-title1);
+  }
+</style>

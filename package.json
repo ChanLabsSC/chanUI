@@ -5,6 +5,14 @@
   "scripts": {
     "tokens": "node tokens/generate.mjs",
     "tokens:check": "node tokens/generate.mjs --check",
-    "test": "node --test tokens/*.test.mjs"
+    "test": "node --test tokens/*.test.mjs",
+    "galerie": "pnpm --dir packages/chanui-web dev",
+    "test:web": "pnpm --dir packages/chanui-web exec vitest run && pnpm --dir packages/chanui-web exec playwright test",
+    "check:web": "pnpm --dir packages/chanui-web check"
+  },
+  "devDependencies": {
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo-google-fonts/nunito": "^0.4.2",
+    "lucide-static": "^1.76.0"
   }
 }
