@@ -60,30 +60,70 @@ component IconButton {
 
 export component Toast {
     in property <ToastData> data;
+    /** Met le délai en pause (fenêtre cachée ou inactive, par exemple). */
+    in property <bool> paused;
     callback dismissed(id: int);
     callback action(id: int);
     property <bool> shown;
+    property <bool> leaving;
+    property <duration> elapsed;
     property <bool> hovered: area.has-hover;
     width: ChanSize.toast-width;
     accessible-role: groupbox;
     accessible-label: root.data.title;
     accessible-description: root.data.description;
-    init => { root.shown = true; }
 
-    // Entrée : monte de 14 px en fondu.
-    opacity: root.shown ? 1 : 0;
-    animate opacity { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
+    /** Sortie animée, puis retrait. */
+    public function close() {
+        if !root.leaving { root.leaving = true; }
+    }
+
+    // Entrée : monte de 14 px en fondu. Sortie un cran plus courte, même direction.
+    property <bool> visible-now: root.shown && !root.leaving;
+    opacity: root.visible-now ? 1 : 0;
+    animate opacity {
+        duration: root.leaving ? ChanMotion.duration-press : ChanMotion.duration-base;
+        easing: root.leaving ? ChanMotion.easing-exit : ChanMotion.easing-enter;
+    }
+
+    // Une image après la création, pour que l'entrée se voie.
+    Timer {
+        interval: 1ms;
+        running: !root.shown;
+        triggered => { root.shown = true; }
+    }
+    // Temps écoulé hors survol et hors pause : le survol garde le temps restant.
+    Timer {
+        interval: 100ms;
+        running: root.data.auto-dismiss && root.shown && !root.leaving && !root.hovered && !root.paused;
+        triggered => {
+            root.elapsed += self.interval;
+            if root.elapsed >= ChanMotion.toast-stack-auto-dismiss { root.close(); }
+        }
+    }
+    Timer {
+        interval: Math.max(ChanMotion.duration-press, 1ms);
+        running: root.leaving;
+        triggered => { self.running = false; root.dismissed(root.data.id); }
+    }
+
+    // La place du toast s'ouvre et se referme en douceur : les voisins glissent au lieu de sauter.
+    // L'écart avec le voisin fait partie de cette place, pour se refermer avec elle.
+    property <float> room: root.visible-now ? 1 : 0;
+    animate room {
+        duration: ChanMotion.duration-base;
+        easing: root.leaving ? ChanMotion.easing-soft : ChanMotion.easing-enter;
+    }
+    height: (card.height + ChanSize.toast-stack-gap) * root.room;
 
     area := TouchArea { }
-    // shortcut: la pause au survol relance le délai complet au lieu du temps restant ; suffisant pour des toasts de 7 s.
-    Timer {
-        interval: 7000ms;
-        running: root.data.auto-dismiss && !root.hovered;
-        triggered => { root.dismissed(root.data.id); }
-    }
-    Rectangle {
-        y: root.shown ? 0 : 14px;
-        animate y { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
+    card := Rectangle {
+        height: content.preferred-height;
+        y: ChanSize.toast-stack-gap + (root.visible-now ? 0 : 14px);
+        animate y {
+            duration: root.leaving ? ChanMotion.duration-press : ChanMotion.duration-base;
+            easing: root.leaving ? ChanMotion.easing-exit : ChanMotion.easing-enter;
+        }
         border-radius: 18px;
         border-width: 1px;
         border-color: ChanTheme.border;
@@ -91,7 +131,7 @@ export component Toast {
         drop-shadow-offset-y: ChanTheme.shadow-popover-y;
         drop-shadow-blur: ChanTheme.shadow-popover-blur;
         drop-shadow-color: ChanTheme.shadow-popover-color;
-        HorizontalLayout {
+        content := HorizontalLayout {
             padding: 14px;
             spacing: 12px;
             Rectangle {
@@ -149,10 +189,10 @@ export component Toast {
                         font-weight: ChanType.title3-weight;
                         accessible-role: button;
                         accessible-label: self.text;
-                        accessible-action-default => { root.action(root.data.id); root.dismissed(root.data.id); }
+                        accessible-action-default => { root.action(root.data.id); root.close(); }
                         TouchArea {
                             mouse-cursor: pointer;
-                            clicked => { root.action(root.data.id); root.dismissed(root.data.id); }
+                            clicked => { root.action(root.data.id); root.close(); }
                         }
                     }
                 }
@@ -160,7 +200,7 @@ export component Toast {
             IconButton {
                 icon: ChanIcons.x;
                 label: @tr("Fermer");
-                clicked => { root.dismissed(root.data.id); }
+                clicked => { root.close(); }
             }
         }
     }
@@ -169,17 +209,23 @@ export component Toast {
 /** Pile de toasts en bas à droite : à placer en dernier dans la fenêtre pour passer au-dessus. */
 export component ToastStack {
     in property <[ToastData]> toasts;
+    in property <bool> paused;
     callback dismissed(id: int);
     callback action(id: int);
-    VerticalLayout {
-        x: parent.width - self.width - 24px;
-        y: parent.height - self.preferred-height - 24px;
-        width: ChanSize.toast-width;
-        spacing: ChanSize.toast-stack-gap;
-        for t in root.toasts: Toast {
-            data: t;
-            dismissed(id) => { root.dismissed(id); }
-            action(id) => { root.action(id); }
+    // La pile couvre son parent (la fenêtre) au lieu de prendre la taille de son contenu.
+    width: 100%;
+    height: 100%;
+    Rectangle {
+        VerticalLayout {
+            x: parent.width - self.width - 24px;
+            y: parent.height - self.preferred-height - 24px;
+            width: ChanSize.toast-width;
+            for t in root.toasts: Toast {
+                data: t;
+                paused: root.paused;
+                dismissed(id) => { root.dismissed(id); }
+                action(id) => { root.action(id); }
+            }
         }
     }
 }
@@ -283,6 +329,10 @@ export component ProgressBar {
     in property <float> value: -1;
     in property <bool> compact;
     property <bool> indeterminate: root.value < 0;
+    // animation-tick() force un redessin à chaque image : ne l'appeler que pendant le va-et-vient.
+    property <bool> moving: root.indeterminate && !ChanTheme.reduced-motion;
+    // Courbe « breathe » (0.37, 0, 0.63, 1) = sinusoïde, appliquée à la boucle.
+    property <float> phase: root.moving ? (1 - Math.cos(Math.mod(animation-tick() / ChanMotion.duration-loop, 1) * 180deg)) / 2 : 0;
     min-width: 160px;
     preferred-width: 280px;
     horizontal-stretch: 1;
@@ -314,8 +364,7 @@ export component ProgressBar {
             background: ChanTheme.active;
             clip: true;
             Rectangle {
-                property <float> phase: Math.mod(animation-tick() / ChanMotion.duration-loop, 1);
-                x: root.indeterminate ? (ChanTheme.reduced-motion ? 0 : (phase * 1.4 - 0.4) * parent.width) : 0;
+                x: root.moving ? (root.phase * 1.4 - 0.4) * parent.width : 0;
                 width: root.indeterminate ? (ChanTheme.reduced-motion ? parent.width : parent.width * 0.4) : parent.width * Math.clamp(root.value, 0, 100) / 100;
                 border-radius: 4px;
                 background: ChanTheme.accent;
@@ -328,25 +377,64 @@ export component ProgressBar {
 
 /** Bloc de chargement, purement visuel. */
 export component Skeleton inherits Rectangle {
+    /** À mettre à false quand le chargement est fini mais que le bloc reste affiché. */
+    in property <bool> animated: true;
+    property <bool> moving: root.animated && !ChanTheme.reduced-motion;
+    property <float> phase: root.moving ? (1 - Math.cos(Math.mod(animation-tick() / ChanMotion.duration-loop, 1) * 180deg)) / 2 : 0;
     border-radius: 6px;
     background: ChanTheme.active;
     clip: true;
     accessible-role: none;
     Rectangle {
-        property <float> phase: Math.mod(animation-tick() / ChanMotion.duration-loop, 1);
-        visible: !ChanTheme.reduced-motion;
-        x: (phase * 2 - 0.5) * parent.width;
+        visible: root.moving;
+        x: (root.phase * 2 - 0.5) * parent.width;
         width: parent.width / 2;
         background: @linear-gradient(90deg, ChanTheme.active 0%, ChanTheme.sunken 50%, ChanTheme.active 100%);
     }
 }
 
-/** Infobulle au survol, ou quand `open` est vrai (à relier au focus du déclencheur). */
+/** Partagé par les infobulles : vrai juste après la fermeture de l'une d'elles. */
+export global ChanTooltipState {
+    in-out property <bool> warm;
+}
+
+/**
+ * Infobulle au survol (après un court délai), ou quand `open` est vrai (à relier au focus clavier du déclencheur).
+ * Juste après qu'une infobulle s'est fermée, la voisine s'ouvre tout de suite, sans animation.
+ */
 export component Tooltip {
     in property <string> text;
     in property <bool> open;
     in property <bool> right;
-    property <bool> visible-now: area.has-hover || root.open;
+    property <bool> want: area.has-hover || root.open;
+    property <bool> visible-now;
+    property <bool> instant;
+    property <bool> cooling;
+    changed want => {
+        if root.want {
+            root.instant = ChanTooltipState.warm || root.open;
+            if root.instant { root.visible-now = true; }
+        } else {
+            if root.visible-now {
+                ChanTooltipState.warm = true;
+                root.cooling = true;
+            }
+            root.visible-now = false;
+        }
+    }
+    Timer {
+        interval: Math.max(ChanMotion.duration-slow, 1ms);
+        running: root.want && !root.visible-now;
+        triggered => { root.visible-now = true; }
+    }
+    Timer {
+        interval: Math.max(ChanMotion.duration-slow, 1ms);
+        running: root.cooling;
+        triggered => {
+            root.cooling = false;
+            ChanTooltipState.warm = false;
+        }
+    }
     HorizontalLayout { @children }
     area := TouchArea { }
     Rectangle {
@@ -355,7 +443,10 @@ export component Tooltip {
         width: bubble.preferred-width;
         height: bubble.preferred-height;
         opacity: root.visible-now ? 1 : 0;
-        animate opacity { duration: ChanMotion.duration-press; easing: ChanMotion.easing-enter; }
+        animate opacity {
+            duration: root.instant ? 0ms : ChanMotion.duration-press;
+            easing: root.visible-now ? ChanMotion.easing-enter : ChanMotion.easing-exit;
+        }
         border-radius: ChanRadius.field;
         background: ChanTheme.text;
         accessible-role: none;

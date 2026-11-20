@@ -12,10 +12,12 @@
     /** Position verticale : centrée ou en haut (palette). */
     position?: 'center' | 'top';
     width?: string;
+    /** Ni animation ni fondu : pour ce qui s'ouvre au clavier des dizaines de fois par jour. */
+    instant?: boolean;
     children: Snippet;
   };
 
-  let { onclose, labelledby, label, describedby, position = 'center', width = '440px', children }: Props = $props();
+  let { onclose, labelledby, label, describedby, position = 'center', width = '440px', instant = false, children }: Props = $props();
   let dialog: HTMLDialogElement;
   let closing = $state(false);
   const previous = document.activeElement as HTMLElement | null;
@@ -26,11 +28,11 @@
   });
 </script>
 
-<dialog bind:this={dialog} class="chanui-dialog {position}" class:closing aria-labelledby={labelledby} aria-label={label}
+<dialog bind:this={dialog} class="chanui-dialog {position}" class:closing class:instant aria-labelledby={labelledby} aria-label={label}
   aria-describedby={describedby} style:--width={width}
   oncancel={(e) => { e.preventDefault(); onclose(); }}
   onclick={(e) => e.target === dialog && onclose()}>
-  <div class="panel" in:enter|global={{ y: 8, scale: 0.96, speed: 'slow' }} out:exit|global={{ y: 8, scale: 0.96, speed: 'base' }}
+  <div class="panel" in:enter|global={{ y: 8, scale: 0.96, speed: 'slow', instant }} out:exit|global={{ y: 8, scale: 0.96, speed: 'base', instant }}
     onoutrostart={() => (closing = true)}>
     {@render children()}
   </div>
@@ -66,6 +68,9 @@
   @keyframes -global-chanui-backdrop-out {
     from { opacity: 1; }
     to { opacity: 0; }
+  }
+  .instant::backdrop, .instant.closing::backdrop {
+    animation: none;
   }
   .panel {
     border-radius: var(--chanui-radius-window);

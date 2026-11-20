@@ -151,7 +151,8 @@ export function buildSlint(t) {
   for (const group of SHARED_GROUPS) {
     out.push(`export global ${GLOBAL_NAMES[group]} {`);
     for (const [name, type, v] of flatten(t[group], [group]).flatMap((tok) => slintProps(tok, t))) {
-      const value = type === 'duration' && group === 'motion' ? `ChanTheme.reduced-motion ? 0ms : ${v}` : v;
+      // Mouvement réduit : seules les durées d'animation tombent à 0, pas les délais comme la fermeture des toasts.
+      const value = name.startsWith('duration-') && group === 'motion' ? `ChanTheme.reduced-motion ? 0ms : ${v}` : v;
       out.push(`    out property <${type}> ${name}: ${value};`);
     }
     out.push('}', '');

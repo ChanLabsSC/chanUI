@@ -88,9 +88,11 @@
       background var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft),
       color var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft);
   }
-  nav a:hover {
-    color: var(--chanui-color-text);
-    background: var(--chanui-color-active);
+  @media (hover: hover) and (pointer: fine) {
+    nav a:hover {
+      color: var(--chanui-color-text);
+      background: var(--chanui-color-active);
+    }
   }
   nav a[aria-current='page'] {
     color: var(--chanui-color-text);

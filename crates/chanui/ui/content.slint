@@ -26,6 +26,8 @@ component CardSurface {
         drop-shadow-offset-y: root.lifted ? ChanTheme.shadow-popover-y : ChanTheme.shadow-card-y;
         drop-shadow-blur: root.lifted ? ChanTheme.shadow-popover-blur : ChanTheme.shadow-card-blur;
         drop-shadow-color: root.lifted ? ChanTheme.shadow-popover-color : ChanTheme.shadow-card-color;
+        // L'ombre suit le soulèvement au lieu de sauter.
+        animate drop-shadow-offset-y, drop-shadow-blur, drop-shadow-color { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
         FocusRing { shown: root.keyboard-focus && fs.has-focus; radius: ChanRadius.card; }
     }
     content := VerticalLayout {

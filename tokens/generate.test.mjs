@@ -30,6 +30,12 @@ test('cibles tactiles d\'au moins 44 px', () => {
   assert.ok(parseFloat(t.size.control.m.$value) >= 44);
 });
 
+test('le mouvement réduit ne touche pas la fermeture automatique des toasts', () => {
+  const { slint, css } = build(t);
+  assert.match(slint, /toast-stack-auto-dismiss: 7000ms;/);
+  assert.doesNotMatch(css.split('prefers-reduced-motion')[1], /auto-dismiss/);
+});
+
 test('analyse des ombres', () => {
   assert.deepEqual(parseShadow('0 12px 32px rgba(60,40,20,0.16)'), { x: '0px', y: '12px', blur: '32px', color: '#3c281429' });
 });

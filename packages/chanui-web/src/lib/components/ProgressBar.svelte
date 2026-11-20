@@ -19,7 +19,7 @@
     </div>
   {/if}
   <div class="track" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-    <span class="fill" class:indeterminate={pct === undefined} style:width={pct === undefined ? undefined : `${pct}%`}></span>
+    <span class="fill" class:indeterminate={pct === undefined} style:scale={pct === undefined ? undefined : `${pct / 100} 1`}></span>
   </div>
 </div>
 
@@ -43,12 +43,14 @@
     background: var(--chanui-color-active);
     overflow: hidden;
   }
+  /* La barre s'étire par transform (scale), sans recalcul de mise en page. */
   .fill {
     display: block;
     height: 100%;
     border-radius: inherit;
     background: var(--chanui-color-accent);
-    transition: width var(--chanui-motion-duration-base) var(--chanui-motion-easing-soft);
+    transform-origin: left;
+    transition: scale var(--chanui-motion-duration-base) var(--chanui-motion-easing-soft);
   }
   .indeterminate {
     width: 40%;

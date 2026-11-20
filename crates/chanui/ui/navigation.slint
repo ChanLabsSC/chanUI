@@ -179,9 +179,11 @@ export component Sidebar inherits Rectangle {
     accessible-label: root.heading != "" ? root.heading : @tr("Navigation principale");
     // Les libellés partent vite et reviennent après l'ouverture.
     property <float> label-opacity: root.collapsed ? 0 : 1;
+    // Les libellés glissent de 8 px en même temps qu'ils s'effacent.
+    property <length> label-shift: (1 - root.label-opacity) * -8px;
     animate label-opacity {
         duration: root.collapsed ? ChanMotion.duration-press : ChanMotion.duration-base;
-        delay: root.collapsed ? 0 : ChanMotion.duration-press;
+        delay: root.collapsed ? 0 : ChanMotion.duration-stagger;
         easing: root.collapsed ? ChanMotion.easing-exit : ChanMotion.easing-enter;
     }
 
@@ -233,7 +235,7 @@ export component Sidebar inherits Rectangle {
                 height: ChanSize.sidebar-item;
                 border-radius: 16px;
                 background: ChanTheme.accent-soft;
-                animate y { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-enter; }
+                animate y { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
             }
             for item[i] in root.items: Pressable {
                 width: parent.width;
@@ -262,7 +264,7 @@ export component Sidebar inherits Rectangle {
                     color: i == root.current-index ? ChanTheme.accent-text : ChanTheme.text-muted;
                 }
                 Text {
-                    x: 48px;
+                    x: 48px + root.label-shift;
                     width: parent.width - 56px;
                     text: item.label;
                     color: i == root.current-index ? ChanTheme.accent-text : ChanTheme.text-muted;
@@ -394,10 +396,14 @@ export component Segmented {
     in property <[string]> options;
     in-out property <int> current-index;
     in property <string> label;
+    /** Largeur de chaque option : les options ont la même largeur pour que la pastille glisse d'un cran exact. */
+    in property <length> option-width: 96px;
     callback selected(index: int);
     property <bool> keyboard-focus;
     forward-focus: fs;
     horizontal-stretch: 0;
+    width: root.options.length * root.option-width + 8px;
+    height: ChanSize.control-s + 8px;
     accessible-role: radio-group;
     accessible-label: root.label;
     function choose(i: int) {
@@ -408,32 +414,39 @@ export component Segmented {
         border-radius: self.height / 2;
         background: ChanTheme.active;
     }
-    HorizontalLayout {
-        padding: 4px;
-        for option[i] in root.options: Rectangle {
-            height: ChanSize.control-s;
-            width: t.preferred-width + 36px;
-            border-radius: self.height / 2;
-            background: i == root.current-index ? ChanTheme.surface : transparent;
-            drop-shadow-offset-y: i == root.current-index ? ChanTheme.shadow-card-y : 0;
-            drop-shadow-blur: i == root.current-index ? ChanTheme.shadow-card-blur : 0;
-            drop-shadow-color: ChanTheme.shadow-card-color;
-            animate background { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
-            accessible-role: radio-button;
-            accessible-label: option;
-            accessible-checkable: true;
-            accessible-checked: i == root.current-index;
-            accessible-action-default => { root.choose(i); }
-            t := Text {
-                text: option;
-                color: i == root.current-index || ta.has-hover ? ChanTheme.text : ChanTheme.text-muted;
-                font-size: ChanType.label-size;
-                font-weight: ChanType.title3-weight;
-                accessible-role: none;
-            }
-            FocusRing { shown: root.keyboard-focus && fs.has-focus && i == root.current-index; radius: parent.height / 2; }
-            ta := TouchArea { mouse-cursor: pointer; clicked => { fs.focus(); root.choose(i); } }
+    // Une seule pastille glisse sous l'option choisie (pas deux fondus qui se croisent).
+    Rectangle {
+        x: 4px + root.current-index * root.option-width;
+        y: 4px;
+        width: root.option-width;
+        height: ChanSize.control-s;
+        border-radius: self.height / 2;
+        background: ChanTheme.surface;
+        drop-shadow-offset-y: ChanTheme.shadow-card-y;
+        drop-shadow-blur: ChanTheme.shadow-card-blur;
+        drop-shadow-color: ChanTheme.shadow-card-color;
+        animate x { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
+    }
+    for option[i] in root.options: Rectangle {
+        x: 4px + i * root.option-width;
+        y: 4px;
+        width: root.option-width;
+        height: ChanSize.control-s;
+        accessible-role: radio-button;
+        accessible-label: option;
+        accessible-checkable: true;
+        accessible-checked: i == root.current-index;
+        accessible-action-default => { root.choose(i); }
+        Text {
+            text: option;
+            color: i == root.current-index || ta.has-hover ? ChanTheme.text : ChanTheme.text-muted;
+            font-size: ChanType.label-size;
+            font-weight: ChanType.title3-weight;
+            animate color { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+            accessible-role: none;
         }
+        FocusRing { shown: root.keyboard-focus && fs.has-focus && i == root.current-index; radius: parent.height / 2; }
+        ta := TouchArea { mouse-cursor: pointer; clicked => { fs.focus(); root.choose(i); } }
     }
     fs := FocusScope {
         focus-on-click: false;
@@ -579,7 +592,11 @@ export component Menu {
     in property <[MenuEntry]> items;
     in property <bool> align-end;
     callback activated(index: int);
-    property <bool> open;
+    // is-open repasse à false aussi quand un clic à l'extérieur ferme le menu.
+    property <bool> open: popup.is-open;
+    property <bool> shown;
+    property <bool> closing;
+    property <int> chosen: -1;
     property <int> active: 0;
     property <bool> icon-only: root.text == "";
     property <bool> keyboard-focus;
@@ -590,7 +607,13 @@ export component Menu {
 
     function show() {
         root.active = 0;
+        root.shown = false;
         popup.show();
+    }
+    /** Sortie animée (press, courbe « sortie »), puis fermeture ; `index` négatif = rien de choisi. */
+    function dismiss(index: int) {
+        root.chosen = index;
+        root.closing = true;
     }
 
     trigger := Pressable {
@@ -636,8 +659,32 @@ export component Menu {
         y: root.height + 8px;
         width: 260px;
         close-policy: close-on-click-outside;
-        init => { root.open = true; menu-fs.focus(); }
+        init => { menu-fs.focus(); }
+        // Une image après l'ouverture, pour que l'entrée se voie.
+        Timer { interval: 1ms; running: !root.shown && !root.closing; triggered => { root.shown = true; } }
+        Timer {
+            interval: Math.max(ChanMotion.duration-press, 1ms);
+            running: root.closing;
+            triggered => {
+                root.closing = false;
+                root.shown = false;
+                popup.close();
+                trigger.focus();
+                if root.chosen >= 0 { root.activated(root.chosen); }
+            }
+        }
         Rectangle {
+            property <bool> visible-now: root.shown && !root.closing;
+            // Entrée depuis le coin du déclencheur : 0,97 → 1 et 4 px de glissement.
+            opacity: self.visible-now ? 1 : 0;
+            y: self.visible-now ? 0 : -4px;
+            transform-origin: { x: root.align-end ? self.width : 0, y: 0 };
+            transform-scale-x: self.visible-now ? 1 : 0.97;
+            transform-scale-y: self.transform-scale-x;
+            animate opacity, y, transform-scale-x {
+                duration: self.visible-now ? ChanMotion.duration-base : ChanMotion.duration-press;
+                easing: self.visible-now ? ChanMotion.easing-enter : ChanMotion.easing-exit;
+            }
             border-radius: ChanRadius.card;
             border-width: 1px;
             border-color: ChanTheme.border;
@@ -655,7 +702,7 @@ export component Menu {
                         background: i == root.active ? ChanTheme.active : transparent;
                         accessible-role: button;
                         accessible-label: item.label;
-                        accessible-action-default => { root.open = false; popup.close(); root.activated(i); }
+                        accessible-action-default => { root.dismiss(i); }
                         HorizontalLayout {
                             padding-left: 12px;
                             padding-right: 12px;
@@ -686,7 +733,7 @@ export component Menu {
                         TouchArea {
                             mouse-cursor: pointer;
                             moved => { root.active = i; }
-                            clicked => { root.open = false; popup.close(); root.activated(i); }
+                            clicked => { root.dismiss(i); }
                         }
                     }
                 }
@@ -697,19 +744,8 @@ export component Menu {
                     if event.text == Key.UpArrow { root.active = Math.mod(root.active - 1 + root.items.length, root.items.length); return accept; }
                     if event.text == Key.Home { root.active = 0; return accept; }
                     if event.text == Key.End { root.active = root.items.length - 1; return accept; }
-                    if event.text == Key.Return || event.text == Key.Space {
-                        root.open = false;
-                        popup.close();
-                        trigger.focus();
-                        root.activated(root.active);
-                        return accept;
-                    }
-                    if event.text == Key.Escape || event.text == Key.Tab {
-                        root.open = false;
-                        popup.close();
-                        trigger.focus();
-                        return accept;
-                    }
+                    if event.text == Key.Return || event.text == Key.Space { root.dismiss(root.active); return accept; }
+                    if event.text == Key.Escape || event.text == Key.Tab { root.dismiss(-1); return accept; }
                     reject
                 }
             }
@@ -728,8 +764,14 @@ export component Modal {
     in property <color> icon-background: ChanTheme.error-background;
     in property <color> icon-color: ChanTheme.error-text;
     callback closed();
-    public function open() { popup.show(); }
-    public function close() { popup.close(); root.closed(); }
+    property <bool> shown;
+    property <bool> closing;
+    public function open() {
+        root.shown = false;
+        popup.show();
+    }
+    /** Sortie animée (base, courbe « sortie »), puis fermeture. */
+    public function close() { root.closing = true; }
 
     popup := PopupWindow {
         x: 0;
@@ -737,19 +779,40 @@ export component Modal {
         width: root.width;
         height: root.height;
         close-policy: no-auto-close;
-        init => { root.shown = true; modal-fs.focus(); }
+        init => { modal-fs.focus(); }
+        Timer { interval: 1ms; running: !root.shown && !root.closing; triggered => { root.shown = true; } }
+        Timer {
+            interval: Math.max(ChanMotion.duration-base, 1ms);
+            running: root.closing;
+            triggered => {
+                root.closing = false;
+                root.shown = false;
+                popup.close();
+                root.closed();
+            }
+        }
+        property <bool> visible-now: root.shown && !root.closing;
         Rectangle {
             background: ChanTheme.shadow-overlay;
-            opacity: root.shown ? 1 : 0;
-            animate opacity { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-enter; }
-            TouchArea { clicked => { root.shown = false; root.close(); } }
+            opacity: popup.visible-now ? 1 : 0;
+            animate opacity {
+                duration: popup.visible-now ? ChanMotion.duration-slow : ChanMotion.duration-base;
+                easing: popup.visible-now ? ChanMotion.easing-enter : ChanMotion.easing-exit;
+            }
+            TouchArea { clicked => { root.close(); } }
         }
         panel := Rectangle {
             width: Math.min(440px, root.width - 32px);
             height: content.preferred-height;
-            y: (root.height - self.height) / 2 + (root.shown ? 0 : 8px);
-            opacity: root.shown ? 1 : 0;
-            animate y, opacity { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-enter; }
+            y: (root.height - self.height) / 2 + (popup.visible-now ? 0 : 8px);
+            opacity: popup.visible-now ? 1 : 0;
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
+            transform-scale-x: popup.visible-now ? 1 : 0.96;
+            transform-scale-y: self.transform-scale-x;
+            animate y, opacity, transform-scale-x {
+                duration: popup.visible-now ? ChanMotion.duration-slow : ChanMotion.duration-base;
+                easing: popup.visible-now ? ChanMotion.easing-enter : ChanMotion.easing-exit;
+            }
             border-radius: ChanRadius.window;
             border-width: 1px;
             border-color: ChanTheme.border;
@@ -797,13 +860,12 @@ export component Modal {
             }
             modal-fs := FocusScope {
                 key-pressed(event) => {
-                    if event.text == Key.Escape { root.shown = false; root.close(); return accept; }
+                    if event.text == Key.Escape { root.close(); return accept; }
                     reject
                 }
             }
         }
     }
-    property <bool> shown;
 }
 
 /**

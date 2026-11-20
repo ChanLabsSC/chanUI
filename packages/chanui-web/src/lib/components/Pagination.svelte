@@ -53,8 +53,10 @@
     cursor: pointer;
     transition: background var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft);
   }
-  button:hover:not(:disabled):not([aria-current]) {
-    background: var(--chanui-color-active);
+  @media (hover: hover) and (pointer: fine) {
+    button:hover:not(:disabled):not([aria-current]) {
+      background: var(--chanui-color-active);
+    }
   }
   [aria-current='page'] {
     background: var(--chanui-color-accent);

@@ -43,8 +43,10 @@
     color: inherit;
     border-radius: 4px;
   }
-  a:hover {
-    color: var(--chanui-color-text);
+  @media (hover: hover) and (pointer: fine) {
+    a:hover {
+      color: var(--chanui-color-text);
+    }
   }
   a:focus-visible {
     outline: none;

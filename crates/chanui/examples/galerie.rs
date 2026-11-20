@@ -62,7 +62,7 @@ fn main() -> Result<(), slint::PlatformError> {
             };
             let id = next_id.get();
             next_id.set(id + 1);
-            toasts.insert(0, ToastData {
+            toasts.push(ToastData {
                 id,
                 title: title.into(),
                 description: description.into(),

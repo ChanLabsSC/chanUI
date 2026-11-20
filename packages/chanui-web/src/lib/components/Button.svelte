@@ -53,11 +53,11 @@
     white-space: nowrap;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
-    /* Relâchement : le halo s'efface lentement. */
+    /* Survol rapide ; au relâchement, la taille revient et le halo s'efface lentement. */
     transition:
+      background var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft),
       transform var(--chanui-motion-duration-slow) var(--chanui-motion-easing-enter),
-      box-shadow var(--chanui-motion-duration-slow) var(--chanui-motion-easing-enter),
-      background var(--chanui-motion-duration-slow) var(--chanui-motion-easing-enter);
+      box-shadow var(--chanui-motion-duration-slow) var(--chanui-motion-easing-enter);
   }
   .secondary {
     --bg: var(--chanui-color-surface);
@@ -84,8 +84,10 @@
   .icon-only.s { width: var(--chanui-size-control-s); }
   .icon-only.l { width: var(--chanui-size-control-l); }
 
-  .chanui-btn:hover:not(:disabled) {
-    background: var(--bg-hover);
+  @media (hover: hover) and (pointer: fine) {
+    .chanui-btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+    }
   }
   .chanui-btn:focus-visible {
     outline: none;

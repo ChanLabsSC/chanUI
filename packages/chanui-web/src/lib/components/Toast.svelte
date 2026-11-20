@@ -12,12 +12,14 @@
   let started = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Raisons de pause en cours : survol, focus clavier, onglet caché. */
+  const holds = new Set<string>();
+
   function start() {
-    if (remaining <= 0) return;
+    if (remaining <= 0 || timer || holds.size) return;
     started = Date.now();
     timer = setTimeout(() => dismiss(item.id), remaining);
   }
-  /** Pause pendant le survol ou le focus clavier. */
   function pause() {
     if (!timer) return;
     clearTimeout(timer);
@@ -28,20 +30,33 @@
   onMount(() => {
     const fallback = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chanui-motion-toast-stack-auto-dismiss'));
     remaining = item.duration ?? fallback;
+    if (document.hidden) holds.add('hidden');
     start();
     return pause;
   });
+
+  function hold(reason: string) {
+    holds.add(reason);
+    pause();
+  }
+  function release(reason: string) {
+    holds.delete(reason);
+    start();
+  }
 </script>
 
+<svelte:document onvisibilitychange={() => (document.hidden ? hold('hidden') : release('hidden'))} />
+
 <div class="chanui-toast {item.tone}" role={item.tone === 'error' ? 'alert' : undefined}
-  onmouseenter={pause} onmouseleave={start} onfocusin={pause} onfocusout={start}>
+  onmouseenter={() => hold('hover')} onmouseleave={() => release('hover')}
+  onfocusin={() => hold('focus')} onfocusout={() => release('focus')}>
   <span class="pill"><Icon size={18} aria-hidden="true" /></span>
   <div class="body">
     <div class="title">{item.title}</div>
     {#if item.description}<div class="desc">{item.description}</div>{/if}
     {#if item.progress !== undefined}
       <div class="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={item.progress}
-        aria-label={item.title}><span style:width="{item.progress}%"></span></div>
+        aria-label={item.title}><span style:scale="{item.progress / 100} 1"></span></div>
     {/if}
     {#if item.action}
       <button type="button" class="action" onclick={() => { item.action?.onclick(); dismiss(item.id); }}>
@@ -111,7 +126,8 @@
     height: 100%;
     border-radius: inherit;
     background: var(--chanui-color-accent);
-    transition: width var(--chanui-motion-duration-base) var(--chanui-motion-easing-soft);
+    transform-origin: left;
+    transition: scale var(--chanui-motion-duration-base) var(--chanui-motion-easing-soft);
   }
   .action {
     margin-top: 8px;
@@ -139,8 +155,10 @@
     cursor: pointer;
     transition: background var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft);
   }
-  .close:hover {
-    background: var(--chanui-color-active);
+  @media (hover: hover) and (pointer: fine) {
+    .close:hover {
+      background: var(--chanui-color-active);
+    }
   }
   .action:focus-visible, .close:focus-visible {
     outline: none;

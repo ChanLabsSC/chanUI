@@ -10,16 +10,27 @@
 
 <style>
   .chanui-skeleton {
+    position: relative;
     display: block;
     flex: none;
-    background: linear-gradient(90deg, var(--chanui-color-active) 30%, var(--chanui-color-sunken) 50%, var(--chanui-color-active) 70%);
-    background-size: 200% 100%;
-    animation: chanui-shimmer var(--chanui-motion-duration-loop) var(--chanui-motion-easing-breathe) infinite;
+    overflow: hidden;
+    background: var(--chanui-color-active);
+  }
+  /* Reflet déplacé par transform : rien n'est redessiné à chaque image. */
+  .chanui-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--chanui-color-sunken), transparent);
+    translate: -100% 0;
+    animation: chanui-sweep var(--chanui-motion-duration-loop) var(--chanui-motion-easing-breathe) infinite;
+  }
+  @keyframes chanui-sweep {
+    to { translate: 100% 0; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .chanui-skeleton {
-      animation: none;
-      background: var(--chanui-color-active);
+    .chanui-skeleton::after {
+      display: none;
     }
   }
 </style>

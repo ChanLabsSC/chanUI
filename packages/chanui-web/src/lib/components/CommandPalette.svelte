@@ -57,7 +57,7 @@
 <svelte:window onkeydown={onGlobalKey} />
 
 {#if open}
-  <Dialog onclose={() => (open = false)} label={t('commandPalette')} position="top" width="600px">
+  <Dialog onclose={() => (open = false)} label={t('commandPalette')} position="top" width="600px" instant>
     <div class="search">
       <Search size={20} aria-hidden="true" />
       <!-- svelte-ignore a11y_autofocus -->

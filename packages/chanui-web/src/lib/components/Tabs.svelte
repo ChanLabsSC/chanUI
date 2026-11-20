@@ -54,8 +54,10 @@
       color var(--chanui-motion-duration-base) var(--chanui-motion-easing-soft),
       border-color var(--chanui-motion-duration-base) var(--chanui-motion-easing-soft);
   }
-  [role='tab']:hover {
-    color: var(--chanui-color-text);
+  @media (hover: hover) and (pointer: fine) {
+    [role='tab']:hover {
+      color: var(--chanui-color-text);
+    }
   }
   [aria-selected='true'] {
     color: var(--chanui-color-text);

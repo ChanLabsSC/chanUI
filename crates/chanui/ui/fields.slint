@@ -206,8 +206,14 @@ export component Select {
     preferred-width: 280px;
 
     property <bool> keyboard-focus;
-    property <bool> open;
+    property <bool> open: popup.is-open;
+    property <bool> shown;
+    property <bool> closing;
 
+    function show() {
+        root.shown = false;
+        popup.show();
+    }
     function choose(i: int) {
         root.current-index = Math.clamp(i, 0, root.options.length - 1);
         root.selected(root.current-index);
@@ -228,7 +234,7 @@ export component Select {
             accessible-value: root.current-value;
             accessible-expandable: true;
             accessible-expanded: root.open;
-            accessible-action-expand => { popup.show(); }
+            accessible-action-expand => { root.show(); }
             Text {
                 x: 14px;
                 width: parent.width - 54px;
@@ -247,7 +253,7 @@ export component Select {
             area := TouchArea {
                 enabled: root.enabled;
                 mouse-cursor: pointer;
-                clicked => { fs.focus(); popup.show(); }
+                clicked => { fs.focus(); root.show(); }
             }
             fs := FocusScope {
                 enabled: root.enabled;
@@ -257,7 +263,7 @@ export component Select {
                 key-pressed(event) => {
                     if event.text == Key.UpArrow { root.choose(root.current-index - 1); return accept; }
                     if event.text == Key.DownArrow { root.choose(root.current-index + 1); return accept; }
-                    if event.text == Key.Return || event.text == Key.Space { popup.show(); return accept; }
+                    if event.text == Key.Return || event.text == Key.Space { root.show(); return accept; }
                     reject
                 }
             }
@@ -265,9 +271,26 @@ export component Select {
                 x: 0;
                 y: parent.height + 6px;
                 width: parent.width;
-                init => { root.open = true; }
                 close-policy: close-on-click-outside;
+                Timer { interval: 1ms; running: !root.shown && !root.closing; triggered => { root.shown = true; } }
+                Timer {
+                    interval: Math.max(ChanMotion.duration-press, 1ms);
+                    running: root.closing;
+                    triggered => {
+                        root.closing = false;
+                        root.shown = false;
+                        popup.close();
+                        fs.focus();
+                    }
+                }
                 Rectangle {
+                    property <bool> visible-now: root.shown && !root.closing;
+                    opacity: self.visible-now ? 1 : 0;
+                    y: self.visible-now ? 0 : -4px;
+                    animate opacity, y {
+                        duration: self.visible-now ? ChanMotion.duration-base : ChanMotion.duration-press;
+                        easing: self.visible-now ? ChanMotion.easing-enter : ChanMotion.easing-exit;
+                    }
                     border-radius: ChanRadius.card;
                     border-width: 1px;
                     border-color: ChanTheme.border;
@@ -294,7 +317,7 @@ export component Select {
                             }
                             item-area := TouchArea {
                                 mouse-cursor: pointer;
-                                clicked => { root.choose(i); root.open = false; popup.close(); }
+                                clicked => { root.choose(i); root.closing = true; }
                             }
                         }
                     }

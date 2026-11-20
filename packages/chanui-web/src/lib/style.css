@@ -38,11 +38,6 @@
   to { transform: rotate(360deg); }
 }
 
-@keyframes chanui-shimmer {
-  from { background-position: 100% 0; }
-  to { background-position: -100% 0; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   /* Boucles supprimées, états finaux conservés. */
   *, *::before, *::after {
@@ -100,8 +95,10 @@
 .chanui-control::placeholder {
   color: var(--chanui-color-text-muted);
 }
-.chanui-control:hover:not(:disabled) {
-  border-color: var(--chanui-color-text-muted);
+@media (hover: hover) and (pointer: fine) {
+  .chanui-control:hover:not(:disabled) {
+    border-color: var(--chanui-color-text-muted);
+  }
 }
 .chanui-control:focus-visible {
   outline: none;

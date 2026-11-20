@@ -1,6 +1,11 @@
+<script lang="ts" module>
+  /** Jusqu'à quand une infobulle voisine peut s'ouvrir tout de suite, sans animation. */
+  let warmUntil = 0;
+</script>
+
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { enter, exit } from '../motion';
+  import { duration, enter, exit } from '../motion';
 
   type Props = {
     text: string;
@@ -12,19 +17,34 @@
   let { text, placement = 'top', children }: Props = $props();
   const id = $props.id();
   let open = $state(false);
+  let instant = $state(false);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Souris : petit délai la première fois, immédiat si une infobulle vient de se fermer. Clavier : immédiat. */
+  function show(fromKeyboard: boolean) {
+    clearTimeout(timer);
+    instant = fromKeyboard || Date.now() < warmUntil;
+    if (instant) open = true;
+    else timer = setTimeout(() => (open = true), duration('slow'));
+  }
+  function hide() {
+    clearTimeout(timer);
+    if (open) warmUntil = Date.now() + duration('slow');
+    open = false;
+  }
   const offset = $derived(placement === 'right' ? { x: -4 } : { y: placement === 'top' ? 4 : -4 });
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && (open = false)} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && hide()} />
 
-<span class="chanui-tooltip-anchor" role="presentation" onmouseenter={() => (open = true)} onmouseleave={() => (open = false)}
-  onfocusin={() => (open = true)} onfocusout={() => (open = false)}>
+<span class="chanui-tooltip-anchor" role="presentation" onmouseenter={() => show(false)} onmouseleave={hide}
+  onfocusin={(e) => (e.target as HTMLElement).matches(':focus-visible') && show(true)} onfocusout={hide}>
   {@render children({ 'aria-describedby': id })}
   <!-- Texte toujours présent pour aria-describedby ; la bulle visible est décorative. -->
   <span {id} role="tooltip" class="chanui-sr-only">{text}</span>
   {#if open}
     <span class="chanui-tooltip {placement}" aria-hidden="true">
-      <span class="bubble" in:enter={{ ...offset, speed: 'press' }} out:exit={offset}>{text}</span>
+      <span class="bubble" in:enter={{ ...offset, speed: 'press', instant }} out:exit={{ ...offset, instant }}>{text}</span>
     </span>
   {/if}
 </span>

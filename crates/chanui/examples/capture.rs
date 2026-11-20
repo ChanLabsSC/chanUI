@@ -41,5 +41,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         image::RgbImage::from_raw(width, height, bytes).ok_or("tampon invalide")?.save(out.join(name))?;
         println!("{}", out.join(name).display());
     }
+
+    // En mouvement réduit, plus rien ne doit redessiner en continu (barres de progression, squelettes).
+    let end = std::time::Instant::now() + std::time::Duration::from_millis(800);
+    while std::time::Instant::now() < end {
+        slint::platform::update_timers_and_animations();
+        window.draw_if_needed(|_| {});
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    assert!(!window.has_active_animations(), "une animation tourne encore en mouvement réduit");
+    println!("Aucune animation active en mouvement réduit.");
     Ok(())
 }

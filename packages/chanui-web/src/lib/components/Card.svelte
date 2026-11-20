@@ -35,9 +35,18 @@
     border: 1px solid var(--chanui-color-border);
     background: var(--chanui-color-surface);
     box-shadow: var(--chanui-shadow-card);
-    transition:
-      translate var(--chanui-motion-duration-base) var(--chanui-motion-easing-enter),
-      box-shadow var(--chanui-motion-duration-base) var(--chanui-motion-easing-enter);
+    transition: translate var(--chanui-motion-duration-base) var(--chanui-motion-easing-enter);
+  }
+  /* Ombre de survol déjà dessinée : seule son opacité s'anime (pas de redessin de l'ombre). */
+  .link::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--chanui-shadow-popover);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--chanui-motion-duration-base) var(--chanui-motion-easing-enter);
   }
   .title {
     margin: 0;
@@ -55,9 +64,13 @@
     inset: 0;
     border-radius: inherit;
   }
-  .link:hover {
-    translate: 0 var(--chanui-motion-rules-hover-lift);
-    box-shadow: var(--chanui-shadow-popover);
+  @media (hover: hover) and (pointer: fine) {
+    .link:hover {
+      translate: 0 var(--chanui-motion-rules-hover-lift);
+    }
+    .link:hover::before {
+      opacity: 1;
+    }
   }
   .link:has(a:focus-visible) {
     box-shadow: var(--chanui-focus-ring);

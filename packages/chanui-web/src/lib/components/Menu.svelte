@@ -117,8 +117,13 @@
     cursor: pointer;
     transition: background var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft);
   }
-  .trigger:hover, .trigger[aria-expanded='true'] {
+  .trigger[aria-expanded='true'] {
     background: var(--chanui-color-active);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .trigger:hover {
+      background: var(--chanui-color-active);
+    }
   }
   .icon-only {
     width: var(--chanui-size-control-m);
@@ -158,9 +163,15 @@
     text-align: left;
     cursor: pointer;
   }
-  [role='menuitem']:hover, [role='menuitem']:focus-visible {
+  [role='menuitem']:focus-visible {
     outline: none;
     background: var(--chanui-color-active);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    [role='menuitem']:hover {
+      outline: none;
+      background: var(--chanui-color-active);
+    }
   }
   [role='menuitem']:disabled {
     opacity: 0.45;
