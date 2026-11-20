@@ -38,3 +38,9 @@ export { default as List } from './components/List.svelte';
 export { default as Avatar } from './components/Avatar.svelte';
 export { default as AvatarGroup } from './components/AvatarGroup.svelte';
 export { default as Table } from './components/Table.svelte';
+
+// Composants avancés
+export { default as Accordion, type AccordionItem } from './components/Accordion.svelte';
+export { default as ChatBubble } from './components/ChatBubble.svelte';
+export { default as DropZone, type Upload } from './components/DropZone.svelte';
+export { default as AudioPlayer } from './components/AudioPlayer.svelte';

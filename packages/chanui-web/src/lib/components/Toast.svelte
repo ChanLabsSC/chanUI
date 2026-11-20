@@ -5,14 +5,15 @@
   import { dismiss, type Toast } from '../toasts.svelte';
   import { toneIcon } from './tone';
 
-  let { item }: { item: Toast } = $props();
+  /** `held` : la pile est déployée (survol ou focus), la fermeture automatique attend. */
+  let { item, held = false }: { item: Toast; held?: boolean } = $props();
 
   const Icon = $derived(toneIcon[item.tone ?? 'neutral']);
   let remaining = 0;
   let started = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  /** Raisons de pause en cours : survol, focus clavier, onglet caché. */
+  /** Raisons de pause en cours : pile déployée, onglet caché. */
   const holds = new Set<string>();
 
   function start() {
@@ -35,6 +36,8 @@
     return pause;
   });
 
+  $effect(() => (held ? hold('stack') : release('stack')));
+
   function hold(reason: string) {
     holds.add(reason);
     pause();
@@ -47,9 +50,7 @@
 
 <svelte:document onvisibilitychange={() => (document.hidden ? hold('hidden') : release('hidden'))} />
 
-<div class="chanui-toast {item.tone}" role={item.tone === 'error' ? 'alert' : undefined}
-  onmouseenter={() => hold('hover')} onmouseleave={() => release('hover')}
-  onfocusin={() => hold('focus')} onfocusout={() => release('focus')}>
+<div class="chanui-toast {item.tone}" role={item.tone === 'error' ? 'alert' : undefined}>
   <span class="pill"><Icon size={18} aria-hidden="true" /></span>
   <div class="body">
     <div class="title">{item.title}</div>
@@ -74,8 +75,7 @@
     --pill-bg: var(--chanui-color-active);
     --pill-fg: var(--chanui-color-text-muted);
     box-sizing: border-box;
-    width: var(--chanui-size-toast-width);
-    max-width: calc(100vw - 2 * var(--chanui-space-16));
+    width: 100%;
     display: flex;
     gap: var(--chanui-space-12);
     align-items: flex-start;

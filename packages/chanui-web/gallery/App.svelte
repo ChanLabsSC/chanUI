@@ -3,7 +3,7 @@
   import {
     Alert, Avatar, AvatarGroup, Badge, Breadcrumb, Button, Card, Checkbox, CommandPalette, EmptyState, List, Menu, Modal,
     Pagination, ProgressBar, Radio, Segmented, Select, Sidebar, Skeleton, Switch, Table, Tabs, TextArea, TextField, Toaster,
-    Tooltip, TopBar, toast, updateToast,
+    Tooltip, TopBar, toast, updateToast, Accordion, AudioPlayer, ChatBubble, DropZone, type Upload,
   } from '../src/lib';
   import Section from './Section.svelte';
 
@@ -39,6 +39,47 @@
       }
     }, 600);
   }
+
+  // Envoi simulé : la progression avance par paliers ; au-delà de 5 Mo, l'envoi échoue.
+  let uploads = $state<Upload[]>([]);
+  function sendFiles(files: File[]) {
+    for (const file of files) {
+      const id = crypto.randomUUID();
+      uploads.push({ id, name: file.name, size: file.size, progress: 0 });
+      const timer = setInterval(() => {
+        const u = uploads.find((x) => x.id === id);
+        if (!u) return clearInterval(timer);
+        if (file.size > 5 * 1024 * 1024 && u.progress >= 40) {
+          u.error = 'Fichier trop lourd (5 Mo au plus).';
+          return clearInterval(timer);
+        }
+        u.progress = Math.min(100, u.progress + 10 + Math.random() * 20);
+        if (u.progress >= 100) clearInterval(timer);
+      }, 300);
+    }
+  }
+
+  // Son d'exemple fabriqué sur place (quelques notes douces), pour ne dépendre d'aucun fichier externe.
+  function demoSound(): string {
+    const rate = 22050;
+    const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880, 698.46];
+    const each = rate * 0.75;
+    const data = new Int16Array(notes.length * each);
+    notes.forEach((f, n) => {
+      for (let i = 0; i < each; i++) {
+        const env = Math.min(1, i / 400) * Math.exp(-i / (rate * 0.35));
+        data[n * each + i] = Math.sin((2 * Math.PI * f * i) / rate) * env * 9000;
+      }
+    });
+    const header = new DataView(new ArrayBuffer(44));
+    const str = (o: number, v: string) => [...v].forEach((c, i) => header.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); header.setUint32(4, 36 + data.byteLength, true); str(8, 'WAVEfmt ');
+    header.setUint32(16, 16, true); header.setUint16(20, 1, true); header.setUint16(22, 1, true);
+    header.setUint32(24, rate, true); header.setUint32(28, rate * 2, true); header.setUint16(32, 2, true);
+    header.setUint16(34, 16, true); str(36, 'data'); header.setUint32(40, data.byteLength, true);
+    return URL.createObjectURL(new Blob([header, data], { type: 'audio/wav' }));
+  }
+  const sound = demoSound();
 
   const services = [
     { name: 'Panel de comptes', status: 'En ligne', tone: 'success' as const, version: '1.4.2', updated: 'il y a 2 h' },
@@ -135,7 +176,7 @@
     </div>
   </Section>
 
-  <Section title="Retours" note="Toasts en bas à droite : la fermeture automatique se met en pause au survol et au focus.">
+  <Section title="Retours" note="Toasts en bas à droite, empilés : survole la pile pour la déployer. La fermeture automatique attend pendant ce temps.">
     <h3>Toasts</h3>
     <div class="row">
       <Button variant="secondary" onclick={() => toast({ title: 'Déploiement terminé', description: 'Panel de comptes est en ligne.', tone: 'success' })}>Succès</Button>
@@ -285,6 +326,26 @@
       {/snippet}
     </Table>
   </Section>
+
+  <Section title="Composants avancés" note="Survole la pile de toasts pour la déployer : les fermetures automatiques attendent.">
+    <h3>Accordéon</h3>
+    <Accordion open={['quoi']} items={[
+      { id: 'quoi', title: 'Qu’est-ce qu’un déploiement ?', body: 'L’envoi d’une version d’un service sur un serveur, avec ses réglages.' },
+      { id: 'annuler', title: 'Peut-on revenir en arrière ?', body: 'Oui : chaque déploiement garde la version précédente, prête à être relancée.' },
+      { id: 'qui', title: 'Qui reçoit les notifications ?', body: 'Les membres du projet qui ont activé les notifications dans leurs réglages.' },
+    ]} />
+    <h3>Discussion</h3>
+    <div class="chat" role="log" aria-label="Conversation d’exemple">
+      <ChatBubble author="Alice" time="14:30">Le déploiement de ce matin est passé ?</ChatBubble>
+      <ChatBubble author="Alice" continued>Je vois une alerte sur le panel.</ChatBubble>
+      <ChatBubble author="Toi" mine time="14:32" status="Lu">Oui, c’est corrigé. L’alerte venait d’un ancien certificat.</ChatBubble>
+    </div>
+    <h3>Zone de dépôt</h3>
+    <DropZone label="Ajouter des photos" help="PNG ou JPEG, 5 Mo au plus. L’envoi est simulé." accept="image/*"
+      {uploads} onfiles={sendFiles} onremove={(id) => (uploads = uploads.filter((u) => u.id !== id))} />
+    <h3>Lecteur audio</h3>
+    <AudioPlayer src={sound} title="Mémo vocal" subtitle="Enregistré hier (exemple)" />
+  </Section>
 </main>
 
 <style>
@@ -310,6 +371,7 @@
   .skeleton-row { display: flex; gap: 14px; align-items: center; }
   .skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: var(--chanui-space-8); }
   .stat { margin: 0; font: var(--chanui-typography-title1); font-size: 34px; }
+  .chat { padding: var(--chanui-space-16); border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-card); background: var(--chanui-color-surface); }
   .muted { margin: 0; color: var(--chanui-color-text-muted); }
   h1 {
     margin: 0;

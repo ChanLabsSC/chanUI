@@ -94,3 +94,39 @@ test('liste déroulante : clic sur une option, couleurs du thème', async ({ pag
   });
   expect(bg).toBe(surface);
 });
+
+test('accordéon : Entrée ouvre, le contenu fermé est hors du parcours clavier', async ({ page }) => {
+  const button = page.getByRole('button', { name: 'Qui reçoit les notifications ?' });
+  await button.focus();
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('region', { name: 'Qui reçoit les notifications ?' })).toContainText('Les membres du projet');
+  // Une seule section ouverte à la fois : la première s'est refermée.
+  await expect(page.getByRole('button', { name: 'Qu’est-ce qu’un déploiement ?' })).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('zone de dépôt : choisir un fichier lance l’envoi simulé', async ({ page }) => {
+  await page.getByLabel(/Ajouter des photos/).setInputFiles({ name: 'plage.png', mimeType: 'image/png', buffer: Buffer.alloc(2048) });
+  const item = page.locator('.chanui-dropzone li', { hasText: 'plage.png' });
+  await expect(item).toBeVisible();
+  await expect(item).toContainText('Envoyé', { timeout: 8000 });
+  await page.getByRole('button', { name: 'Retirer plage.png' }).click();
+  await expect(item).toHaveCount(0);
+});
+
+test('lecteur audio : lecture, pause, son coupé', async ({ page }) => {
+  const play = page.getByRole('button', { name: 'Lire' });
+  await play.click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await page.waitForTimeout(600);
+  const t = await page.locator('.chanui-audio audio').evaluate((a: HTMLAudioElement) => a.currentTime);
+  expect(t).toBeGreaterThan(0.2);
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('button', { name: 'Couper le son' }).click();
+  await expect(page.getByRole('button', { name: 'Remettre le son' })).toHaveAttribute('aria-pressed', 'true');
+  const seek = page.getByRole('slider', { name: 'Position de lecture' });
+  await seek.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(seek).toHaveAttribute('aria-valuetext', /\d:\d\d \/ 0:06/);
+});
