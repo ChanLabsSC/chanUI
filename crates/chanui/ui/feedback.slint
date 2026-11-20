@@ -32,6 +32,8 @@ component IconButton {
     in property <image> icon;
     in property <string> label;
     in property <length> size: 28px;
+    in property <bool> enabled: true;
+    out property <bool> focused: fs.has-focus;
     callback clicked();
     property <bool> keyboard-focus;
     width: root.size;
@@ -47,8 +49,9 @@ component IconButton {
         Icon { source: root.icon; size: ChanSize.icon-s; color: ChanTheme.text-muted; }
     }
     FocusRing { shown: root.keyboard-focus && fs.has-focus; radius: root.size / 2; }
-    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    area := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
     fs := FocusScope {
+        enabled: root.enabled;
         focus-on-click: false;
         focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
         key-pressed(event) => {
@@ -60,14 +63,27 @@ component IconButton {
 
 export component Toast {
     in property <ToastData> data;
-    /** Met le délai en pause (fenêtre cachée ou inactive, par exemple). */
+    /** Met le délai en pause (pile déployée, fenêtre cachée ou inactive…). */
     in property <bool> paused;
+    /** Rang dans la pile : 0 devant (le plus récent). */
+    in property <int> depth;
+    /** Pile déployée en liste (survol ou focus). */
+    in property <bool> expanded: true;
+    /** Hauteur de la carte de devant : les cartes arrière s'y alignent quand la pile est repliée. */
+    in property <length> front-height;
+    /** Copie invisible qui sert seulement à mesurer : pas de minuterie. */
+    in property <bool> ghost;
+    out property <length> card-height: content.preferred-height;
     callback dismissed(id: int);
     callback action(id: int);
+    /** Le focus clavier entre (true) ou sort (false) de ce toast. */
+    callback focus-moved(inside: bool);
     property <bool> shown;
     property <bool> leaving;
     property <duration> elapsed;
     property <bool> hovered: area.has-hover;
+    property <bool> behind: !root.expanded && root.depth > 0;
+    property <bool> hidden-deep: root.depth >= ChanMotion.toast-stack-max-visible;
     width: ChanSize.toast-width;
     accessible-role: groupbox;
     accessible-label: root.data.title;
@@ -75,8 +91,21 @@ export component Toast {
 
     /** Sortie animée, puis retrait. */
     public function close() {
-        if !root.leaving { root.leaving = true; }
+        if !root.leaving {
+            root.leaving = true;
+            root.report-focus(false);
+        }
     }
+
+    property <bool> focus-inside: close-button.focused;
+    property <bool> reported;
+    function report-focus(inside: bool) {
+        if inside != root.reported {
+            root.reported = inside;
+            root.focus-moved(inside);
+        }
+    }
+    changed focus-inside => { root.report-focus(self.focus-inside); }
 
     // Entrée : monte de 14 px en fondu. Sortie un cran plus courte, même direction.
     property <bool> visible-now: root.shown && !root.leaving;
@@ -89,13 +118,13 @@ export component Toast {
     // Une image après la création, pour que l'entrée se voie.
     Timer {
         interval: 1ms;
-        running: !root.shown;
+        running: !root.shown && !root.ghost;
         triggered => { root.shown = true; }
     }
     // Temps écoulé hors survol et hors pause : le survol garde le temps restant.
     Timer {
         interval: 100ms;
-        running: root.data.auto-dismiss && root.shown && !root.leaving && !root.hovered && !root.paused;
+        running: !root.ghost && root.data.auto-dismiss && root.shown && !root.leaving && !root.hovered && !root.paused;
         triggered => {
             root.elapsed += self.interval;
             if root.elapsed >= ChanMotion.toast-stack-auto-dismiss { root.close(); }
@@ -107,23 +136,37 @@ export component Toast {
         triggered => { self.running = false; root.dismissed(root.data.id); }
     }
 
-    // La place du toast s'ouvre et se referme en douceur : les voisins glissent au lieu de sauter.
-    // L'écart avec le voisin fait partie de cette place, pour se refermer avec elle.
+    // Place occupée dans la pile : toute la carte devant ou déployée, une bande de `offset` derrière.
+    // L'écart avec le voisin en fait partie. Elle s'ouvre et se referme en douceur : les voisins glissent sans sauter.
+    property <length> slot: root.hidden-deep ? 0 : root.behind ? ChanMotion.toast-stack-collapsed-offset : card.height + ChanSize.toast-stack-gap;
+    animate slot { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
     property <float> room: root.visible-now ? 1 : 0;
     animate room {
         duration: ChanMotion.duration-base;
         easing: root.leaving ? ChanMotion.easing-soft : ChanMotion.easing-enter;
     }
-    height: (card.height + ChanSize.toast-stack-gap) * root.room;
+    height: root.slot * root.room;
+
+    property <float> fade: root.hidden-deep ? 0
+        : !root.behind ? 1
+        : root.depth == 1 ? ChanMotion.toast-stack-collapsed-opacity-1
+        : root.depth == 2 ? ChanMotion.toast-stack-collapsed-opacity-2
+        : ChanMotion.toast-stack-collapsed-opacity-3;
 
     area := TouchArea { }
     card := Rectangle {
-        height: content.preferred-height;
+        // Derrière, la carte prend la hauteur de celle de devant pour ne dépasser que par le haut.
+        height: root.behind && root.front-height > 0 ? Math.min(content.preferred-height, root.front-height) : content.preferred-height;
         y: ChanSize.toast-stack-gap + (root.visible-now ? 0 : 14px);
-        animate y {
+        opacity: root.fade;
+        transform-origin: { x: self.width / 2, y: 0 };
+        transform-scale-x: root.behind ? 1 - root.depth * ChanMotion.toast-stack-collapsed-scale-step : 1;
+        transform-scale-y: self.transform-scale-x;
+        animate y, height, opacity, transform-scale-x {
             duration: root.leaving ? ChanMotion.duration-press : ChanMotion.duration-base;
             easing: root.leaving ? ChanMotion.easing-exit : ChanMotion.easing-enter;
         }
+        clip: true;
         border-radius: 18px;
         border-width: 1px;
         border-color: ChanTheme.border;
@@ -132,6 +175,12 @@ export component Toast {
         drop-shadow-blur: ChanTheme.shadow-popover-blur;
         drop-shadow-color: ChanTheme.shadow-popover-color;
         content := HorizontalLayout {
+            // Derrière, seule la carte dépasse : son contenu s'efface pour ne pas brouiller la bande visible.
+            opacity: root.behind ? 0 : 1;
+            animate opacity {
+                duration: root.behind ? ChanMotion.duration-press : ChanMotion.duration-base;
+                easing: root.behind ? ChanMotion.easing-exit : ChanMotion.easing-enter;
+            }
             padding: 14px;
             spacing: 12px;
             // Pastille et bouton fermer alignés en haut, sur la première ligne du texte.
@@ -194,15 +243,18 @@ export component Toast {
                         accessible-label: self.text;
                         accessible-action-default => { root.action(root.data.id); root.close(); }
                         TouchArea {
+                            enabled: !root.behind;
                             mouse-cursor: pointer;
                             clicked => { root.action(root.data.id); root.close(); }
                         }
                     }
                 }
             }
-            IconButton {
+            close-button := IconButton {
                 icon: ChanIcons.x;
                 label: @tr("Fermer");
+                // Derrière, hors du parcours clavier : seul le toast de devant se ferme tant que la pile est repliée.
+                enabled: !root.behind && !root.ghost;
                 clicked => { root.close(); }
             }
         }
@@ -215,19 +267,37 @@ export component ToastStack {
     in property <bool> paused;
     callback dismissed(id: int);
     callback action(id: int);
+    // Pile repliée : le plus récent devant, les autres dépassent derrière (décalage, échelle, opacité des tokens).
+    // Au survol ou au focus clavier, elle se déploie en liste et toutes les fermetures automatiques attendent.
+    property <int> focus-count;
+    property <bool> expanded: hover.has-hover || (root.focus-count > 0 && root.toasts.length > 0);
     // La pile couvre son parent (la fenêtre) au lieu de prendre la taille de son contenu.
     width: 100%;
     height: 100%;
-    Rectangle {
-        VerticalLayout {
-            x: parent.width - self.width - 24px;
-            y: parent.height - self.preferred-height - 24px;
-            width: ChanSize.toast-width;
-            for t in root.toasts: Toast {
+
+    // Mesure de la carte de devant, pour aligner les cartes arrière sur elle.
+    measure := Toast {
+        ghost: true;
+        visible: false;
+        data: root.toasts[root.toasts.length - 1];
+    }
+
+    // Zone de survol de toute la pile : elle voit le pointeur avant les toasts qu'elle contient.
+    hover := TouchArea {
+        x: parent.width - self.width - 24px;
+        y: parent.height - self.height - 24px;
+        width: ChanSize.toast-width;
+        height: list.preferred-height;
+        list := VerticalLayout {
+            for t[i] in root.toasts: Toast {
                 data: t;
-                paused: root.paused;
+                depth: root.toasts.length - 1 - i;
+                expanded: root.expanded;
+                front-height: measure.card-height;
+                paused: root.paused || root.expanded;
                 dismissed(id) => { root.dismissed(id); }
                 action(id) => { root.action(id); }
+                focus-moved(inside) => { root.focus-count = Math.max(0, root.focus-count + (inside ? 1 : -1)); }
             }
         }
     }

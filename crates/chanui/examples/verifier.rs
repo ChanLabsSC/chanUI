@@ -223,6 +223,15 @@ fn main() {
     b.click("Erreur avec action");
     b.wait(400);
     b.shot("02-toasts");
+    // Survol : la pile se déploie et les fermetures automatiques attendent.
+    b.hover("Échec de la synchronisation");
+    b.wait(400);
+    b.shot("02b-pile-deployee");
+    b.wait(7500);
+    b.expect("Déploiement terminé", true);
+    b.galerie.window().dispatch_event(WindowEvent::PointerExited);
+    b.wait(400);
+    b.shot("02c-pile-repliee");
 
     // Fenêtre de confirmation
     b.click("Supprimer…");
