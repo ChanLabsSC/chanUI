@@ -45,3 +45,31 @@ describe('diffLines', () => {
     expect(d[3]).toMatchObject({ old: 3, new: 3 });
   });
 });
+
+import { addDays, addMonths, monthGrid, move, snap } from '../src/lib/inputs';
+
+describe('calendrier', () => {
+  it('commence le lundi et remplit les semaines', () => {
+    const nov = monthGrid(2026, 10); // novembre 2026 : le 1er est un dimanche
+    expect(nov[0]).toEqual([null, null, null, null, null, null, '2026-11-01']);
+    expect(nov.at(-1)!.filter(Boolean).at(-1)).toBe('2026-11-30');
+    expect(nov.every((w) => w.length === 7)).toBe(true);
+  });
+  it('décale les jours et les mois', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
+    expect(addMonths('2026-03-15', -3)).toBe('2025-12-15');
+  });
+});
+
+describe('snap et move', () => {
+  it('ramène sur un palier dans les bornes', () => {
+    expect(snap(23, 0, 100, 10)).toBe(20);
+    expect(snap(-5, 0, 100, 10)).toBe(0);
+    expect(snap(0.35, 0, 1, 0.1)).toBe(0.4);
+  });
+  it('déplace un élément', () => {
+    expect(move(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(move(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+  });
+});

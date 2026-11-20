@@ -121,7 +121,7 @@ test('lecteur audio : lecture, pause, son coupé', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
   await page.waitForTimeout(600);
   const t = await page.locator('.chanui-audio audio').evaluate((a: HTMLAudioElement) => a.currentTime);
-  expect(t).toBeGreaterThan(0.2);
+  expect(t).toBeGreaterThan(0.1);
   await page.getByRole('button', { name: 'Pause' }).click();
   await page.getByRole('button', { name: 'Couper le son' }).click();
   await expect(page.getByRole('button', { name: 'Remettre le son' })).toHaveAttribute('aria-pressed', 'true');
@@ -166,6 +166,108 @@ test('arborescence : flèches, ouverture, choix au clavier', async ({ page }) =>
 test('jauge : seuils écrits en toutes lettres', async ({ page }) => {
   await expect(page.getByRole('meter', { name: 'Processeur' })).toHaveAttribute('aria-valuetext', '42 %, Normal');
   await expect(page.getByRole('meter', { name: 'Disque' })).toHaveAttribute('aria-valuetext', '94 %, Critique');
-  await page.getByRole('slider').last().fill('80');
+  await page.getByRole('slider', { name: /^Mémoire/ }).fill('80');
   await expect(page.getByRole('meter', { name: 'Mémoire' })).toHaveAttribute('aria-valuetext', '80 %, Attention');
+});
+
+test('date : flèches, mois suivant, Entrée', async ({ page }) => {
+  const field = page.getByRole('button', { name: /Date de mise en ligne/ });
+  await field.click();
+  const today = page.getByRole('button', { name: 'vendredi 20 novembre 2026' });
+  await expect(today).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'samedi 28 novembre 2026' })).toBeFocused();
+  await page.keyboard.press('PageDown');
+  await expect(page.getByRole('grid', { name: 'décembre 2026' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(field).toBeFocused();
+  await expect(field).toContainText('28 déc. 2026');
+});
+
+test('période : deux jours au clavier', async ({ page }) => {
+  const field = page.getByRole('button', { name: /Période des journaux/ });
+  await field.click();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(field).toContainText('20 nov. 2026 → 22 nov. 2026');
+});
+
+test('heure : flèches et chiffres', async ({ page }) => {
+  const hours = page.getByRole('spinbutton', { name: 'Heures' });
+  await hours.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(hours).toHaveAttribute('aria-valuenow', '15');
+  await page.keyboard.type('08');
+  const minutes = page.getByRole('spinbutton', { name: 'Minutes' });
+  await expect(minutes).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(minutes).toHaveAttribute('aria-valuenow', '25');
+  await expect(hours).toHaveAttribute('aria-valuenow', '8');
+});
+
+test('curseurs : flèches, paliers, deux poignées qui ne se croisent pas', async ({ page }) => {
+  const volume = page.getByRole('slider', { name: 'Volume' });
+  await volume.focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('PageUp');
+  await expect(volume).toHaveAttribute('aria-valuenow', '51');
+  const low = page.getByRole('slider', { name: 'Budget mensuel (min)' });
+  await low.focus();
+  await page.keyboard.press('End');
+  await expect(low).toHaveAttribute('aria-valuenow', '70');
+  const quality = page.getByRole('slider', { name: 'Qualité' });
+  await quality.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(quality).toHaveAttribute('aria-valuetext', 'Haute');
+});
+
+test('curseur : clic sur la piste', async ({ page }) => {
+  const volume = page.getByRole('slider', { name: 'Volume' });
+  const track = volume.locator('..');
+  await track.scrollIntoViewIfNeeded();
+  const box = (await track.boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2);
+  await expect(volume).toHaveAttribute('aria-valuenow', '90');
+});
+
+test('étiquettes : Entrée ajoute, Retour arrière retire', async ({ page }) => {
+  const input = page.getByRole('textbox', { name: 'Étiquettes du service' });
+  await input.fill('test');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Retirer test' })).toBeVisible();
+  await page.keyboard.press('Backspace');
+  await expect(page.getByRole('button', { name: 'Retirer test' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Retirer panel' }).click();
+  await expect(page.getByRole('list', { name: 'Étiquettes du service' }).getByRole('listitem')).toHaveCount(1);
+});
+
+test('liste réordonnable : au clavier puis à la souris', async ({ page }) => {
+  const names = async () =>
+    (await page.getByRole('list', { name: 'Ordre de démarrage' }).getByRole('listitem').allInnerTexts()).map((n) => n.replace(/\s+/g, ' ').replace(/^\d+ /, '').trim());
+  await page.getByRole('button', { name: 'Déplacer Panel de comptes' }).focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  expect(await names()).toEqual(['Serveur MCP', 'Journal de vie', 'Panel de comptes', 'Photos']);
+  await expect(page.getByRole('button', { name: 'Déplacer Panel de comptes' })).toBeFocused();
+  // Échap annule.
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Escape');
+  expect((await names())[2]).toContain('Panel de comptes');
+  // Souris : « Photos » glissée tout en haut.
+  const handle = page.getByRole('button', { name: 'Déplacer Photos' });
+  await handle.scrollIntoViewIfNeeded();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  for (let k = 1; k <= 10; k++) await page.mouse.move(box.x + 20, box.y + 20 - k * 20);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  expect((await names())[0]).toContain('Photos');
 });

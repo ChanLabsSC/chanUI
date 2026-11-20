@@ -5,6 +5,7 @@
     Pagination, ProgressBar, Radio, Segmented, Select, Sidebar, Skeleton, Switch, Table, Tabs, TextArea, TextField, Toaster,
     Tooltip, TopBar, toast, updateToast, Accordion, AudioPlayer, ChatBubble, DropZone, type Upload,
     DiffViewer, FileTree, Gauge, LogViewer, StatCard, type LogEntry,
+    DatePicker, TimeField, Stepper, Slider, TagInput, SortableList,
   } from '../src/lib';
   import Section from './Section.svelte';
 
@@ -112,6 +113,21 @@
     port: 8080
     replicas: 2
     healthcheck: /sante`;
+
+  let day = $state<string>();
+  let logPeriod = $state<[string, string] | []>([]);
+  let time = $state('14:30');
+  let stepNow = $state(1);
+  let volume = $state(40);
+  let budget = $state<[number, number]>([20, 70]);
+  let quality = $state(3);
+  let tags = $state(['production', 'panel']);
+  let order = $state([
+    { id: 'panel', label: 'Panel de comptes' },
+    { id: 'mcp', label: 'Serveur MCP' },
+    { id: 'journal', label: 'Journal de vie' },
+    { id: 'photos', label: 'Photos' },
+  ]);
 
   const services = [
     { name: 'Panel de comptes', status: 'En ligne', tone: 'success' as const, version: '1.4.2', updated: 'il y a 2 h' },
@@ -404,6 +420,36 @@
     </div>
     <h3>Différences</h3>
     <DiffViewer label="deploy/panel.yaml" before={configBefore} after={configAfter} />
+  </Section>
+
+  <Section title="Saisies" note="Tout se fait aussi au clavier : flèches dans le calendrier et les curseurs, Espace pour saisir une ligne à déplacer.">
+    <h3>Date et heure</h3>
+    <div class="grid3">
+      <DatePicker label="Date de mise en ligne" bind:value={day} today="2026-11-20" />
+      <DatePicker label="Période des journaux" mode="range" bind:range={logPeriod} today="2026-11-20" />
+      <TimeField label="Heure de maintenance" bind:value={time} help="Pas de 5 min aux flèches." />
+    </div>
+    <h3>Étapes</h3>
+    <Stepper label="Nouveau déploiement" current={stepNow} steps={[
+      { label: 'Source', description: 'Dépôt et branche' },
+      { label: 'Réglages', description: 'Variables et ports' },
+      { label: 'Vérification' },
+      { label: 'Mise en ligne' },
+    ]} />
+    <div class="row">
+      <Button variant="secondary" size="s" disabled={stepNow === 0} onclick={() => stepNow--}>Précédent</Button>
+      <Button size="s" disabled={stepNow === 3} onclick={() => stepNow++}>Suivant</Button>
+    </div>
+    <h3>Curseurs</h3>
+    <div class="grid3">
+      <Slider label="Volume" bind:value={volume} format={(v) => `${v} %`} />
+      <Slider label="Budget mensuel" min={0} max={100} step={5} bind:range={budget} format={(v) => `${v} €`} />
+      <Slider label="Qualité" min={1} max={5} step={1} ticks bind:value={quality} format={(v) => ['Brouillon', 'Basse', 'Moyenne', 'Haute', 'Maximale'][v - 1]} />
+    </div>
+    <h3>Étiquettes</h3>
+    <TagInput label="Étiquettes du service" bind:tags placeholder="Ajouter une étiquette" help="Entrée ou virgule pour valider, Retour arrière pour retirer la dernière." />
+    <h3>Liste réordonnable</h3>
+    <SortableList label="Ordre de démarrage" bind:items={order} />
   </Section>
 </main>
 

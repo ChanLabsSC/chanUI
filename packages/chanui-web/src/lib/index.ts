@@ -52,3 +52,12 @@ export { default as StatCard } from './components/StatCard.svelte';
 export { default as Gauge } from './components/Gauge.svelte';
 export { default as FileTree, type TreeNode } from './components/FileTree.svelte';
 export { default as DiffViewer } from './components/DiffViewer.svelte';
+
+// Saisies
+export { addDays, addMonths, monthGrid, snap, move, type Day } from './inputs';
+export { default as DatePicker } from './components/DatePicker.svelte';
+export { default as TimeField } from './components/TimeField.svelte';
+export { default as Stepper } from './components/Stepper.svelte';
+export { default as Slider } from './components/Slider.svelte';
+export { default as TagInput } from './components/TagInput.svelte';
+export { default as SortableList } from './components/SortableList.svelte';
