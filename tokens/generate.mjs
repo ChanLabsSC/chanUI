@@ -138,7 +138,8 @@ export function buildSlint(t) {
   out.push(
     'export global ChanTheme {',
     '    in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;',
-    '    // À brancher sur le réglage « réduire les animations » du système.',
+    '    // Les `animate` suivent déjà le réglage « réduire les animations » du système (Slint) ;',
+    '    // cette propriété coupe en plus les boucles (indicateur de chargement, squelette).',
     '    in-out property <bool> reduced-motion: false;',
   );
   for (const [name, [type, v]] of light) {

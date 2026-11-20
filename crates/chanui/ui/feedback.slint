@@ -146,6 +146,7 @@ export component Toast {
                 spacing: 2px;
                 alignment: start;
                 Text {
+                    accessible-role: none;
                     text: root.data.title;
                     color: ChanTheme.text;
                     font-size: ChanType.body-bold-size;
@@ -153,6 +154,7 @@ export component Toast {
                     wrap: word-wrap;
                 }
                 if root.data.description != "": Text {
+                    accessible-role: none;
                     text: root.data.description;
                     color: ChanTheme.text-muted;
                     font-size: ChanType.small-size;
@@ -253,12 +255,14 @@ export component Alert {
         VerticalLayout {
             spacing: 2px;
             Text {
+                accessible-role: none;
                 text: root.title;
                 color: ChanTone.foreground(root.tone);
                 font-size: ChanType.body-bold-size;
                 font-weight: ChanType.body-bold-weight;
             }
             if root.text != "": Text {
+                accessible-role: none;
                 text: root.text;
                 color: ChanTone.foreground(root.tone);
                 font-size: ChanType.label-size;
@@ -410,6 +414,10 @@ export component Tooltip {
     property <bool> visible-now;
     property <bool> instant;
     property <bool> cooling;
+    // Ouverte d'emblée (open lié au focus au démarrage) : pas de délai.
+    init => {
+        if root.open { root.instant = true; root.visible-now = true; }
+    }
     changed want => {
         if root.want {
             root.instant = ChanTooltipState.warm || root.open;

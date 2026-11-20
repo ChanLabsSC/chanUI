@@ -4,3 +4,4 @@ test-results/
 playwright-report/
 dist-gallery/
 crates/chanui/captures/toasts-*.png
+crates/chanui/captures/verif/

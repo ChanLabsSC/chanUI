@@ -658,10 +658,10 @@ export component Menu {
         x: root.align-end ? root.width - 260px : 0;
         y: root.height + 8px;
         width: 260px;
+        height: menu-list.preferred-height;
         close-policy: close-on-click-outside;
-        init => { menu-fs.focus(); }
         // Une image après l'ouverture, pour que l'entrée se voie.
-        Timer { interval: 1ms; running: !root.shown && !root.closing; triggered => { root.shown = true; } }
+        Timer { interval: 1ms; running: !root.shown && !root.closing; triggered => { root.shown = true; menu-fs.focus(); } }
         Timer {
             interval: Math.max(ChanMotion.duration-press, 1ms);
             running: root.closing;
@@ -692,7 +692,8 @@ export component Menu {
             drop-shadow-offset-y: ChanTheme.shadow-popover-y;
             drop-shadow-blur: ChanTheme.shadow-popover-blur;
             drop-shadow-color: ChanTheme.shadow-popover-color;
-            VerticalLayout {
+            height: menu-list.preferred-height;
+            menu-list := VerticalLayout {
                 padding: 8px;
                 for item[i] in root.items: VerticalLayout {
                     if item.separator: Rectangle { height: 13px; Rectangle { height: 1px; x: 4px; width: parent.width - 8px; background: ChanTheme.border; } }
@@ -764,6 +765,9 @@ export component Modal {
     in property <color> icon-background: ChanTheme.error-background;
     in property <color> icon-color: ChanTheme.error-text;
     callback closed();
+    // Couvre son parent (la fenêtre) : sans ça, le composant mesure 0 × 0 et sa fenêtre surgissante est invisible.
+    width: 100%;
+    height: 100%;
     property <bool> shown;
     property <bool> closing;
     public function open() {
@@ -839,6 +843,7 @@ export component Modal {
                     }
                 }
                 Text {
+                    accessible-role: none;
                     text: root.title;
                     color: ChanTheme.text;
                     font-size: ChanType.title3-size;
@@ -846,6 +851,7 @@ export component Modal {
                     wrap: word-wrap;
                 }
                 if root.description != "": Text {
+                    accessible-role: none;
                     text: root.description;
                     color: ChanTheme.text-muted;
                     font-size: ChanType.label-size;
@@ -877,6 +883,9 @@ export component CommandPalette {
     in-out property <string> query;
     callback query-changed(query: string);
     callback activated(index: int);
+    // Couvre son parent (la fenêtre), comme Modal.
+    width: 100%;
+    height: 100%;
     property <int> active: 0;
     public function open() {
         root.query = "";

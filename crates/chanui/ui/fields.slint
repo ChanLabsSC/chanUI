@@ -10,6 +10,7 @@ component FieldFrame inherits VerticalLayout {
     in property <string> error;
     spacing: 6px;
     Text {
+        accessible-role: none;
         text: root.label;
         color: ChanTheme.text;
         font-size: ChanType.label-size;
@@ -25,12 +26,14 @@ component FieldFrame inherits VerticalLayout {
             color: ChanTheme.danger-text;
         }
         Text {
+            accessible-role: none;
             text: root.error;
             color: ChanTheme.danger-text;
             font-size: ChanType.small-size;
         }
     }
     if root.help != "": Text {
+        accessible-role: none;
         text: root.help;
         color: ChanTheme.text-muted;
         font-size: ChanType.small-size;
@@ -257,6 +260,8 @@ export component Select {
             }
             fs := FocusScope {
                 enabled: root.enabled;
+                // Le clic est géré par la zone cliquable (focus + ouverture).
+                focus-on-click: false;
                 focus-changed-event(reason) => {
                     root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation;
                 }
@@ -271,6 +276,7 @@ export component Select {
                 x: 0;
                 y: parent.height + 6px;
                 width: parent.width;
+                height: option-list.preferred-height;
                 close-policy: close-on-click-outside;
                 Timer { interval: 1ms; running: !root.shown && !root.closing; triggered => { root.shown = true; } }
                 Timer {
@@ -298,7 +304,8 @@ export component Select {
                     drop-shadow-offset-y: ChanTheme.shadow-popover-y;
                     drop-shadow-blur: ChanTheme.shadow-popover-blur;
                     drop-shadow-color: ChanTheme.shadow-popover-color;
-                    VerticalLayout {
+                    height: option-list.preferred-height;
+                    option-list := VerticalLayout {
                         padding: 8px;
                         for option[i] in root.options: Rectangle {
                             height: 42px;

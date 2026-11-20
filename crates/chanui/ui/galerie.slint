@@ -41,6 +41,7 @@ component Caption inherits Text {
 component Line inherits HorizontalLayout {
     spacing: 16px;
     alignment: start;
+    cross-axis-alignment: center;
 }
 
 export component Galerie inherits Window {
@@ -65,327 +66,326 @@ export component Galerie inherits Window {
     callback palette-query(query: string);
     callback run-command(index: int);
 
-    ScrollView {
-        VerticalLayout {
-            padding: 32px;
-            spacing: 32px;
-            alignment: start;
-
-            HorizontalLayout {
-                alignment: space-between;
-                Text {
-                    text: "Galerie ChanUI";
-                    color: ChanTheme.text;
-                    font-size: ChanType.title1-size;
-                    font-weight: ChanType.title1-weight;
-                }
-                Switch {
-                    text: "Thème sombre";
-                    checked <=> ChanTheme.dark;
-                }
-            }
-
-            Section {
-                title: "Boutons";
-                note: "Pilule, texte en gras. Une seule action primaire par zone. Maintiens un bouton appuyé pour voir l’appui.";
-                Caption { text: "Variantes"; }
-                Line {
-                    Button { text: "Primaire"; }
-                    Button { text: "Secondaire"; variant: secondary; }
-                    Button { text: "Discret"; variant: ghost; }
-                    Button { text: "Supprimer"; variant: danger; }
-                }
-                Caption { text: "Tailles"; }
-                Line {
-                    Button { text: "Petit"; size: s; }
-                    Button { text: "Moyen"; }
-                    Button { text: "Grand"; size: l; }
-                }
-                Caption { text: "États"; }
-                Line {
-                    Button { text: "Normal"; }
-                    Button { text: "Désactivé"; enabled: false; }
-                    Button {
-                        text: root.loading ? "Envoi" : "Envoyer";
-                        loading: root.loading;
-                        clicked => { root.loading = true; }
-                    }
-                }
-                Caption { text: "Avec icône"; }
-                Line {
-                    Button { text: "Nouveau"; icon: ChanIcons.plus; }
-                    Button { text: "Supprimer"; icon: ChanIcons.trash-2; variant: danger; }
-                    Button { text: "Copier"; icon: ChanIcons.copy; variant: secondary; }
-                    Button { icon: ChanIcons.copy; label: "Copier"; variant: secondary; }
-                    Button { icon: ChanIcons.x; label: "Fermer"; variant: ghost; }
-                }
-            }
-
-            Section {
-                title: "Champs de saisie";
-                note: "Hauteur 44 px, rayon 14 px, anneau doux au focus.";
-                GridLayout {
-                    spacing: 20px;
-                    Row {
-                        TextField { label: "Nom du service"; placeholder: "ex. panel-comptes"; }
-                        TextField { label: "Adresse e-mail"; text: "nathan@"; error: "Adresse incomplète."; }
-                        TextField { label: "Identifiant"; text: "chan-001"; enabled: false; }
-                    }
-                    Row {
-                        TextField { label: "Recherche"; icon: ChanIcons.search; placeholder: "Rechercher partout"; }
-                        TextField { label: "Domaine"; text: "int.exemple.fr"; help: "Utilisé en interne via le VPN."; }
-                        Select { label: "Environnement"; options: ["Production", "Test", "Local"]; }
-                    }
-                    Row {
-                        TextArea { label: "Description"; placeholder: "Décris le service en une phrase"; }
-                    }
-                }
-            }
-
-            Section {
-                title: "Choix";
-                Caption { text: "Cases à cocher"; }
-                Line {
-                    Checkbox { text: "Non coché"; }
-                    Checkbox { text: "Coché"; checked: true; }
-                    Checkbox { text: "Désactivé"; enabled: false; }
-                }
-                Caption { text: "Boutons radio"; }
-                Line {
-                    Radio { text: "Option A"; value: "a"; group-value <=> root.radio; }
-                    Radio { text: "Option B"; value: "b"; group-value <=> root.radio; }
-                    Radio { text: "Désactivé"; value: "x"; enabled: false; }
-                }
-                Caption { text: "Interrupteurs"; }
-                Line {
-                    Switch { text: "Notifications"; checked: true; }
-                    Switch { text: "Désactivé"; }
-                    Switch { text: "Verrouillé"; checked: true; enabled: false; }
-                }
-            }
-            Section {
-                title: "Retours";
-                note: "Toasts en bas à droite : la fermeture automatique se met en pause au survol.";
-                Caption { text: "Toasts"; }
-                Line {
-                    Button { text: "Succès"; variant: secondary; clicked => { root.show-toast(0); } }
-                    Button { text: "Info"; variant: secondary; clicked => { root.show-toast(1); } }
-                    Button { text: "Erreur avec action"; variant: secondary; clicked => { root.show-toast(2); } }
-                    Button { text: "Avec progression"; variant: secondary; clicked => { root.show-toast(3); } }
-                }
-                Caption { text: "Alertes"; }
-                Alert { tone: success; title: "Compte créé"; text: "Ton ami peut maintenant se connecter au panel."; }
-                Alert { tone: info; title: "Maintenance prévue"; text: "Les services redémarrent dimanche à 3 h."; }
-                Alert { tone: warning; title: "Certificat bientôt expiré"; text: "Il expire dans 6 jours."; }
-                Alert { tone: error; title: "Service injoignable"; text: "Vérifie que tu es connecté au VPN."; }
-                Caption { text: "Badges et compteurs"; }
-                Line {
-                    spacing: 10px;
-                    Badge { tone: success; text: "En ligne"; }
-                    Badge { tone: warning; text: "En cours"; }
-                    Badge { tone: error; text: "Échec"; }
-                    Badge { tone: info; text: "Nouveau"; }
-                    Badge { tone: accent; text: "Bêta"; }
-                    Badge { text: "Brouillon"; }
-                    Counter { count: 3; label: "3 notifications"; }
-                    Counter { count: 12; label: "12 notifications"; }
-                    Counter { count: 140; label: "140 messages"; muted: true; }
-                }
-                Caption { text: "Progression"; }
-                Line {
-                    spacing: 20px;
-                    ProgressBar { label: "Import des photos"; value: 30; horizontal-stretch: 1; }
-                    ProgressBar { label: "Sauvegarde"; value: 72; horizontal-stretch: 1; }
-                    ProgressBar { label: "Préparation"; horizontal-stretch: 1; }
-                }
-                Caption { text: "Squelette"; }
-                Line {
-                    Skeleton { width: 44px; height: 44px; border-radius: 22px; }
-                    VerticalLayout {
-                        spacing: 8px;
-                        alignment: center;
-                        preferred-width: 600px;
-                        HorizontalLayout { Skeleton { height: 12px; horizontal-stretch: 6; } Rectangle { horizontal-stretch: 4; } }
-                        HorizontalLayout { Skeleton { height: 12px; horizontal-stretch: 9; } Rectangle { horizontal-stretch: 1; } }
-                    }
-                }
-                Caption { text: "Infobulle"; }
-                Line {
-                    padding-top: 40px;
-                    Tooltip {
-                        text: "Copier le lien";
-                        Button { icon: ChanIcons.link; label: "Copier le lien"; variant: secondary; }
-                    }
-                    Tooltip {
-                        text: "Envoyer par e-mail";
-                        open: true;
-                        Button { icon: ChanIcons.mail; label: "Envoyer par e-mail"; variant: secondary; }
-                    }
-                }
-                Caption { text: "État vide"; }
-                EmptyState {
-                    icon: ChanIcons.folder-git-2;
-                    title: "Aucun déploiement";
-                    description: "Connecte un dépôt Forgejo pour lancer ton premier déploiement.";
-                    Button { text: "Connecter un dépôt"; icon: ChanIcons.plus; }
-                }
-            }
-
-            Section {
-                title: "Navigation";
-                note: "Barre du haut identique dans toutes les apps. La barre latérale se replie de 264 à 76 px.";
-                Rectangle {
-                    height: 480px;
-                    border-radius: 20px;
-                    border-width: 1px;
-                    border-color: ChanTheme.border;
-                    clip: true;
-                    HorizontalLayout {
-                        Sidebar {
-                            heading: "Rubriques";
-                            collapsed <=> root.collapsed;
-                            current-index <=> root.section;
-                            items: [
-                                { label: "Déploiements", icon: ChanIcons.rocket },
-                                { label: "Photos", icon: ChanIcons.image },
-                                { label: "Musique", icon: ChanIcons.music },
-                                { label: "Messages", icon: ChanIcons.message-square },
-                                { label: "Comptes", icon: ChanIcons.users },
-                            ];
-                        }
-                        VerticalLayout {
-                            TopBar {
-                                apps: ["Deploy", "Image", "Drome"];
-                                search => { palette.open(); }
-                                Button { icon: ChanIcons.bell; label: "Notifications"; variant: ghost; y: 10px; }
-                                Avatar { name: "Nathan"; initial: "N"; size: s; y: 16px; }
-                            }
-                            VerticalLayout {
-                                padding: 24px;
-                                spacing: 12px;
-                                alignment: start;
-                                Breadcrumb { items: ["Chan", "Deploy", "Panel de comptes"]; }
-                                if root.last-action != "": Text {
-                                    text: "Dernière commande : " + root.last-action;
-                                    color: ChanTheme.text-muted;
-                                }
-                            }
-                        }
-                    }
-                }
-                Caption { text: "Onglets"; }
-                Tabs {
-                    label: "Détails du service";
-                    tabs: ["Aperçu", "Journaux", "Variables", "Historique"];
-                    current-index <=> root.tab;
-                }
-                Caption { text: "Segments"; }
-                Line {
-                    Segmented { label: "Période"; options: ["Jour", "Semaine", "Mois"]; current-index <=> root.period; }
-                }
-                Caption { text: "Pagination"; }
-                Pagination { page <=> root.page; pages: 12; }
-                Caption { text: "Menu, fenêtre, palette"; }
-                Line {
-                    Menu {
-                        text: "Actions";
-                        items: [
-                            { label: "Modifier", icon: ChanIcons.pencil, shortcut: "E" },
-                            { label: "Dupliquer", icon: ChanIcons.copy, shortcut: "D" },
-                            { label: "Ouvrir les journaux", icon: ChanIcons.file-text },
-                            { label: "Supprimer", icon: ChanIcons.trash-2, danger: true, separator: true },
-                        ];
-                        activated(i) => {
-                            if i == 3 { confirm.open(); } else { root.last-action = ["Modifier", "Dupliquer", "Ouvrir les journaux"][i]; }
-                        }
-                    }
-                    Button { text: "Supprimer…"; icon: ChanIcons.trash-2; variant: danger; clicked => { confirm.open(); } }
-                    Button { text: "Palette (Ctrl K)"; icon: ChanIcons.search; variant: secondary; clicked => { palette.open(); } }
-                }
-            }
-
-            Section {
-                title: "Contenu";
-                Caption { text: "Cartes"; }
-                Line {
-                    spacing: 16px;
-                    Card {
-                        title: "Carte simple";
-                        horizontal-stretch: 1;
-                        Text { text: "Titre, texte et une action."; color: ChanTheme.text-muted; }
-                        HorizontalLayout { alignment: start; Button { text: "Ouvrir"; size: s; variant: secondary; } }
-                    }
-                    CardButton {
-                        title: "Carte cliquable";
-                        horizontal-stretch: 1;
-                        clicked => { root.last-action = "Carte cliquable"; }
-                        Text { text: "Toute la carte réagit et se soulève au survol."; color: ChanTheme.text-muted; wrap: word-wrap; }
-                    }
-                    Card {
-                        horizontal-stretch: 1;
-                        Text { text: "Photos sauvegardées (exemple)"; color: ChanTheme.text-muted; }
-                        Text { text: "12 480"; color: ChanTheme.text; font-size: 34px; font-weight: 700; }
-                        HorizontalLayout { alignment: start; Badge { tone: success; text: "+214 cette semaine"; } }
-                    }
-                }
-                Caption { text: "Liste"; }
-                ListFrame {
-                    label: "Services";
-                    ListRow {
-                        title: "Panel de comptes";
-                        Avatar { initial: "P"; decorative: true; }
-                        ListText { title: "Panel de comptes"; subtitle: "Mis à jour il y a 2 h"; }
-                        VerticalLayout { alignment: center; Badge { tone: success; text: "En ligne"; } }
-                    }
-                    ListRow {
-                        title: "Serveur MCP";
-                        Avatar { initial: "S"; decorative: true; }
-                        ListText { title: "Serveur MCP"; subtitle: "Mis à jour à l’instant"; }
-                        VerticalLayout { alignment: center; Badge { tone: warning; text: "En cours"; } }
-                    }
-                    ListRow {
-                        title: "Journal de vie";
-                        divider: false;
-                        Avatar { initial: "J"; decorative: true; }
-                        ListText { title: "Journal de vie"; subtitle: "Mis à jour il y a 3 j"; }
-                        VerticalLayout { alignment: center; Badge { tone: error; text: "Échec"; } }
-                    }
-                }
-                Caption { text: "Avatars"; }
-                Line {
-                    Avatar { name: "Nathan"; initial: "N"; size: s; y: 4px; }
-                    Avatar { name: "Nathan"; initial: "N"; }
-                    Avatar { name: "Nathan"; initial: "N"; size: l; y: -8px; }
-                    AvatarGroup { label: "Membres : Alice, Bruno, Chloé et 4 autres"; initials: ["A", "B", "C", "D", "E", "F", "G"]; }
-                }
-                Caption { text: "Tableau"; }
-                Table {
-                    caption: "Services déployés";
-                    columns: [
-                        { label: "Service", stretch: 2 },
-                        { label: "Statut", stretch: 1 },
-                        { label: "Version", muted: true, stretch: 1 },
-                        { label: "Mise à jour", muted: true, stretch: 1 },
-                    ];
-                    rows: [
-                        [{ text: "Panel de comptes" }, { text: "En ligne", badge: true, tone: Tone.success }, { text: "1.4.2" }, { text: "il y a 2 h" }],
-                        [{ text: "Serveur MCP" }, { text: "En cours", badge: true, tone: Tone.warning }, { text: "0.3.0" }, { text: "à l’instant" }],
-                        [{ text: "Journal de vie" }, { text: "Échec", badge: true, tone: Tone.error }, { text: "0.8.1" }, { text: "il y a 3 j" }],
-                    ];
-                }
-            }
-        }
-    }
-
-    // Ctrl K ouvre la palette, où que soit le focus.
-    FocusScope {
-        width: 0;
-        height: 0;
+    // Ctrl K ouvre la palette, où que soit le focus : ce FocusScope englobe toute la page.
+    shortcuts := FocusScope {
+        init => { self.focus(); }
         capture-key-pressed(event) => {
             if event.modifiers.control && (event.text == "k" || event.text == "K") { palette.open(); return accept; }
             reject
         }
+        ScrollView {
+            VerticalLayout {
+                padding: 32px;
+                spacing: 32px;
+                alignment: start;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Galerie ChanUI";
+                        color: ChanTheme.text;
+                        font-size: ChanType.title1-size;
+                        font-weight: ChanType.title1-weight;
+                    }
+                    Switch {
+                        text: "Thème sombre";
+                        checked <=> ChanTheme.dark;
+                    }
+                }
+
+                Section {
+                    title: "Boutons";
+                    note: "Pilule, texte en gras. Une seule action primaire par zone. Maintiens un bouton appuyé pour voir l’appui.";
+                    Caption { text: "Variantes"; }
+                    Line {
+                        Button { text: "Primaire"; }
+                        Button { text: "Secondaire"; variant: secondary; }
+                        Button { text: "Discret"; variant: ghost; }
+                        Button { text: "Supprimer"; variant: danger; }
+                    }
+                    Caption { text: "Tailles"; }
+                    Line {
+                        Button { text: "Petit"; size: s; }
+                        Button { text: "Moyen"; }
+                        Button { text: "Grand"; size: l; }
+                    }
+                    Caption { text: "États"; }
+                    Line {
+                        Button { text: "Normal"; }
+                        Button { text: "Désactivé"; enabled: false; }
+                        Button {
+                            text: root.loading ? "Envoi" : "Envoyer";
+                            loading: root.loading;
+                            clicked => { root.loading = true; }
+                        }
+                    }
+                    Caption { text: "Avec icône"; }
+                    Line {
+                        Button { text: "Nouveau"; icon: ChanIcons.plus; }
+                        Button { text: "Supprimer"; icon: ChanIcons.trash-2; variant: danger; }
+                        Button { text: "Copier"; icon: ChanIcons.copy; variant: secondary; }
+                        Button { icon: ChanIcons.copy; label: "Copier"; variant: secondary; }
+                        Button { icon: ChanIcons.x; label: "Fermer"; variant: ghost; }
+                    }
+                }
+
+                Section {
+                    title: "Champs de saisie";
+                    note: "Hauteur 44 px, rayon 14 px, anneau doux au focus.";
+                    GridLayout {
+                        spacing: 20px;
+                        Row {
+                            TextField { label: "Nom du service"; placeholder: "ex. panel-comptes"; }
+                            TextField { label: "Adresse e-mail"; text: "nathan@"; error: "Adresse incomplète."; }
+                            TextField { label: "Identifiant"; text: "chan-001"; enabled: false; }
+                        }
+                        Row {
+                            TextField { label: "Recherche"; icon: ChanIcons.search; placeholder: "Rechercher partout"; }
+                            TextField { label: "Domaine"; text: "int.exemple.fr"; help: "Utilisé en interne via le VPN."; }
+                            Select { label: "Environnement"; options: ["Production", "Test", "Local"]; }
+                        }
+                        Row {
+                            TextArea { label: "Description"; placeholder: "Décris le service en une phrase"; }
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Choix";
+                    Caption { text: "Cases à cocher"; }
+                    Line {
+                        Checkbox { text: "Non coché"; }
+                        Checkbox { text: "Coché"; checked: true; }
+                        Checkbox { text: "Désactivé"; enabled: false; }
+                    }
+                    Caption { text: "Boutons radio"; }
+                    Line {
+                        Radio { text: "Option A"; value: "a"; group-value <=> root.radio; }
+                        Radio { text: "Option B"; value: "b"; group-value <=> root.radio; }
+                        Radio { text: "Désactivé"; value: "x"; enabled: false; }
+                    }
+                    Caption { text: "Interrupteurs"; }
+                    Line {
+                        Switch { text: "Notifications"; checked: true; }
+                        Switch { text: "Désactivé"; }
+                        Switch { text: "Verrouillé"; checked: true; enabled: false; }
+                    }
+                }
+                Section {
+                    title: "Retours";
+                    note: "Toasts en bas à droite : la fermeture automatique se met en pause au survol.";
+                    Caption { text: "Toasts"; }
+                    Line {
+                        Button { text: "Succès"; variant: secondary; clicked => { root.show-toast(0); } }
+                        Button { text: "Info"; variant: secondary; clicked => { root.show-toast(1); } }
+                        Button { text: "Erreur avec action"; variant: secondary; clicked => { root.show-toast(2); } }
+                        Button { text: "Avec progression"; variant: secondary; clicked => { root.show-toast(3); } }
+                    }
+                    Caption { text: "Alertes"; }
+                    Alert { tone: success; title: "Compte créé"; text: "Ton ami peut maintenant se connecter au panel."; }
+                    Alert { tone: info; title: "Maintenance prévue"; text: "Les services redémarrent dimanche à 3 h."; }
+                    Alert { tone: warning; title: "Certificat bientôt expiré"; text: "Il expire dans 6 jours."; }
+                    Alert { tone: error; title: "Service injoignable"; text: "Vérifie que tu es connecté au VPN."; }
+                    Caption { text: "Badges et compteurs"; }
+                    Line {
+                        spacing: 10px;
+                        Badge { tone: success; text: "En ligne"; }
+                        Badge { tone: warning; text: "En cours"; }
+                        Badge { tone: error; text: "Échec"; }
+                        Badge { tone: info; text: "Nouveau"; }
+                        Badge { tone: accent; text: "Bêta"; }
+                        Badge { text: "Brouillon"; }
+                        Counter { count: 3; label: "3 notifications"; }
+                        Counter { count: 12; label: "12 notifications"; }
+                        Counter { count: 140; label: "140 messages"; muted: true; }
+                    }
+                    Caption { text: "Progression"; }
+                    Line {
+                        spacing: 20px;
+                        ProgressBar { label: "Import des photos"; value: 30; horizontal-stretch: 1; }
+                        ProgressBar { label: "Sauvegarde"; value: 72; horizontal-stretch: 1; }
+                        ProgressBar { label: "Préparation"; horizontal-stretch: 1; }
+                    }
+                    Caption { text: "Squelette"; }
+                    Line {
+                        Skeleton { width: 44px; height: 44px; border-radius: 22px; }
+                        VerticalLayout {
+                            spacing: 8px;
+                            alignment: center;
+                            preferred-width: 600px;
+                            HorizontalLayout { Skeleton { height: 12px; horizontal-stretch: 6; } Rectangle { horizontal-stretch: 4; } }
+                            HorizontalLayout { Skeleton { height: 12px; horizontal-stretch: 9; } Rectangle { horizontal-stretch: 1; } }
+                        }
+                    }
+                    Caption { text: "Infobulle"; }
+                    Line {
+                        padding-top: 40px;
+                        Tooltip {
+                            text: "Copier le lien";
+                            Button { icon: ChanIcons.link; label: "Copier le lien"; variant: secondary; }
+                        }
+                        Tooltip {
+                            text: "Envoyer par e-mail";
+                            open: true;
+                            Button { icon: ChanIcons.mail; label: "Envoyer par e-mail"; variant: secondary; }
+                        }
+                    }
+                    Caption { text: "État vide"; }
+                    EmptyState {
+                        icon: ChanIcons.folder-git-2;
+                        title: "Aucun déploiement";
+                        description: "Connecte un dépôt Forgejo pour lancer ton premier déploiement.";
+                        Button { text: "Connecter un dépôt"; icon: ChanIcons.plus; }
+                    }
+                }
+
+                Section {
+                    title: "Navigation";
+                    note: "Barre du haut identique dans toutes les apps. La barre latérale se replie de 264 à 76 px.";
+                    Rectangle {
+                        height: 480px;
+                        border-radius: 20px;
+                        border-width: 1px;
+                        border-color: ChanTheme.border;
+                        clip: true;
+                        HorizontalLayout {
+                            Sidebar {
+                                heading: "Rubriques";
+                                collapsed <=> root.collapsed;
+                                current-index <=> root.section;
+                                items: [
+                                    { label: "Déploiements", icon: ChanIcons.rocket },
+                                    { label: "Photos", icon: ChanIcons.image },
+                                    { label: "Musique", icon: ChanIcons.music },
+                                    { label: "Messages", icon: ChanIcons.message-square },
+                                    { label: "Comptes", icon: ChanIcons.users },
+                                ];
+                            }
+                            VerticalLayout {
+                                TopBar {
+                                    apps: ["Deploy", "Image", "Drome"];
+                                    search => { palette.open(); }
+                                    Button { icon: ChanIcons.bell; label: "Notifications"; variant: ghost; y: 10px; }
+                                    Avatar { name: "Nathan"; initial: "N"; size: s; y: 16px; }
+                                }
+                                VerticalLayout {
+                                    padding: 24px;
+                                    spacing: 12px;
+                                    alignment: start;
+                                    Breadcrumb { items: ["Chan", "Deploy", "Panel de comptes"]; }
+                                    if root.last-action != "": Text {
+                                        text: "Dernière commande : " + root.last-action;
+                                        color: ChanTheme.text-muted;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Caption { text: "Onglets"; }
+                    Tabs {
+                        label: "Détails du service";
+                        tabs: ["Aperçu", "Journaux", "Variables", "Historique"];
+                        current-index <=> root.tab;
+                    }
+                    Caption { text: "Segments"; }
+                    Line {
+                        Segmented { label: "Période"; options: ["Jour", "Semaine", "Mois"]; current-index <=> root.period; }
+                    }
+                    Caption { text: "Pagination"; }
+                    Pagination { page <=> root.page; pages: 12; }
+                    Caption { text: "Menu, fenêtre, palette"; }
+                    Line {
+                        Menu {
+                            text: "Actions";
+                            items: [
+                                { label: "Modifier", icon: ChanIcons.pencil, shortcut: "E" },
+                                { label: "Dupliquer", icon: ChanIcons.copy, shortcut: "D" },
+                                { label: "Ouvrir les journaux", icon: ChanIcons.file-text },
+                                { label: "Supprimer", icon: ChanIcons.trash-2, danger: true, separator: true },
+                            ];
+                            activated(i) => {
+                                if i == 3 { confirm.open(); } else { root.last-action = ["Modifier", "Dupliquer", "Ouvrir les journaux"][i]; }
+                            }
+                        }
+                        Button { text: "Supprimer…"; icon: ChanIcons.trash-2; variant: danger; clicked => { confirm.open(); } }
+                        Button { text: "Palette (Ctrl K)"; icon: ChanIcons.search; variant: secondary; clicked => { palette.open(); } }
+                    }
+                }
+
+                Section {
+                    title: "Contenu";
+                    Caption { text: "Cartes"; }
+                    Line {
+                        spacing: 16px;
+                        Card {
+                            title: "Carte simple";
+                            horizontal-stretch: 1;
+                            Text { text: "Titre, texte et une action."; color: ChanTheme.text-muted; }
+                            HorizontalLayout { alignment: start; Button { text: "Ouvrir"; size: s; variant: secondary; } }
+                        }
+                        CardButton {
+                            title: "Carte cliquable";
+                            horizontal-stretch: 1;
+                            clicked => { root.last-action = "Carte cliquable"; }
+                            Text { text: "Toute la carte réagit et se soulève au survol."; color: ChanTheme.text-muted; wrap: word-wrap; }
+                        }
+                        Card {
+                            horizontal-stretch: 1;
+                            Text { text: "Photos sauvegardées (exemple)"; color: ChanTheme.text-muted; }
+                            Text { text: "12 480"; color: ChanTheme.text; font-size: 34px; font-weight: 700; }
+                            HorizontalLayout { alignment: start; Badge { tone: success; text: "+214 cette semaine"; } }
+                        }
+                    }
+                    Caption { text: "Liste"; }
+                    ListFrame {
+                        label: "Services";
+                        ListRow {
+                            title: "Panel de comptes";
+                            Avatar { initial: "P"; decorative: true; }
+                            ListText { title: "Panel de comptes"; subtitle: "Mis à jour il y a 2 h"; }
+                            VerticalLayout { alignment: center; Badge { tone: success; text: "En ligne"; } }
+                        }
+                        ListRow {
+                            title: "Serveur MCP";
+                            Avatar { initial: "S"; decorative: true; }
+                            ListText { title: "Serveur MCP"; subtitle: "Mis à jour à l’instant"; }
+                            VerticalLayout { alignment: center; Badge { tone: warning; text: "En cours"; } }
+                        }
+                        ListRow {
+                            title: "Journal de vie";
+                            divider: false;
+                            Avatar { initial: "J"; decorative: true; }
+                            ListText { title: "Journal de vie"; subtitle: "Mis à jour il y a 3 j"; }
+                            VerticalLayout { alignment: center; Badge { tone: error; text: "Échec"; } }
+                        }
+                    }
+                    Caption { text: "Avatars"; }
+                    Line {
+                        Avatar { name: "Nathan"; initial: "N"; size: s; }
+                        Avatar { name: "Nathan"; initial: "N"; }
+                        Avatar { name: "Nathan"; initial: "N"; size: l; }
+                        AvatarGroup { label: "Membres : Alice, Bruno, Chloé et 4 autres"; initials: ["A", "B", "C", "D", "E", "F", "G"]; }
+                    }
+                    Caption { text: "Tableau"; }
+                    Table {
+                        caption: "Services déployés";
+                        columns: [
+                            { label: "Service", stretch: 2 },
+                            { label: "Statut", stretch: 1 },
+                            { label: "Version", muted: true, stretch: 1 },
+                            { label: "Mise à jour", muted: true, stretch: 1 },
+                        ];
+                        rows: [
+                            [{ text: "Panel de comptes" }, { text: "En ligne", badge: true, tone: Tone.success }, { text: "1.4.2" }, { text: "il y a 2 h" }],
+                            [{ text: "Serveur MCP" }, { text: "En cours", badge: true, tone: Tone.warning }, { text: "0.3.0" }, { text: "à l’instant" }],
+                            [{ text: "Journal de vie" }, { text: "Échec", badge: true, tone: Tone.error }, { text: "0.8.1" }, { text: "il y a 3 j" }],
+                        ];
+                    }
+                }
+            }
+        }
     }
+
     confirm := Modal {
         title: "Supprimer ce déploiement ?";
         description: "Le service « Journal de vie » sera arrêté. Cette action est définitive.";

@@ -12,4 +12,5 @@ slint = "1.19"
 slint-build = "1.19"
 
 [dev-dependencies]
+i-slint-backend-testing = { version = "1.19", features = ["renderer-software"] }
 image = { version = "0.25", default-features = false, features = ["png"] }

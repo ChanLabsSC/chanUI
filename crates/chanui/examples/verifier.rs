@@ -1,0 +1,311 @@
+//! Banc d'essai de la galerie native : clics et touches simulés, une image après chaque étape.
+//! `cargo run -p chanui --example verifier` écrit captures/verif/*.png (fenêtre 1100 × 900, comme à l'écran).
+use std::rc::Rc;
+use std::time::Duration;
+
+use i_slint_backend_testing::{ElementHandle, ElementRoot};
+use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::{ComponentHandle, Model, PhysicalSize, SharedString, VecModel};
+
+slint::include_modules!();
+
+const W: u32 = 1100;
+const H: u32 = 900;
+
+struct Banc {
+    failures: std::cell::Cell<u32>,
+    galerie: Galerie,
+    out: std::path::PathBuf,
+}
+
+impl Banc {
+    /// Temps simulé : avance par pas de 10 ms pour que minuteries et animations suivent.
+    fn wait(&self, ms: u64) {
+        for _ in 0..(ms / 10).max(1) {
+            i_slint_backend_testing::mock_elapsed_time(Duration::from_millis(10));
+        }
+    }
+
+    fn shot(&self, name: &str) {
+        let snap = self.galerie.window().take_snapshot().expect("capture impossible");
+        let bytes: Vec<u8> = snap.as_slice().iter().flat_map(|p| [p.r, p.g, p.b, p.a]).collect();
+        image::RgbaImage::from_raw(snap.width(), snap.height(), bytes).unwrap().save(self.out.join(format!("{name}.png"))).unwrap();
+        println!("{name}");
+    }
+
+    /// Élément visible portant ce nom ; un contrôle passe avant un simple texte du même nom (étiquette).
+    fn try_find(&self, label: &str) -> Option<ElementHandle> {
+        let visible: Vec<_> = ElementHandle::find_by_accessible_label(&self.galerie, label)
+            .filter(|e| {
+                let p = e.absolute_position();
+                e.is_valid() && p.y >= 0.0 && p.y + e.size().height <= H as f32
+            })
+            .collect();
+        let is_text = |e: &ElementHandle| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::Text);
+        visible.iter().find(|e| !is_text(e)).or(visible.first()).cloned()
+    }
+
+    /// Cherche un élément visible ; sinon fait défiler la galerie depuis le haut jusqu'à le trouver.
+    fn find(&self, label: &str) -> Option<ElementHandle> {
+        if let Some(e) = self.try_find(label) {
+            return Some(e);
+        }
+        self.scroll(100_000.0);
+        for _ in 0..30 {
+            if let Some(e) = self.try_find(label) {
+                return Some(e);
+            }
+            self.scroll(-500.0);
+        }
+        println!("  ÉCHEC : élément introuvable : {label}");
+        None
+    }
+
+    /// Clic réel au centre de l'élément.
+    fn click(&self, label: &str) {
+        let Some(e) = self.find(label) else { return };
+        let pos = e.absolute_position();
+        let size = e.size();
+        let at = slint::LogicalPosition::new(pos.x + size.width / 2.0, pos.y + size.height / 2.0);
+        let win = self.galerie.window();
+        win.dispatch_event(WindowEvent::PointerMoved { position: at });
+        win.dispatch_event(WindowEvent::PointerPressed { position: at, button: PointerEventButton::Left });
+        self.wait(40);
+        win.dispatch_event(WindowEvent::PointerReleased { position: at, button: PointerEventButton::Left });
+        win.dispatch_event(WindowEvent::PointerExited);
+        self.wait(30);
+    }
+
+    fn scroll(&self, delta_y: f32) {
+        let at = slint::LogicalPosition::new(W as f32 / 2.0, H as f32 / 2.0);
+        self.galerie.window().dispatch_event(WindowEvent::PointerScrolled { position: at, delta_x: 0.0, delta_y });
+        self.wait(30);
+    }
+
+    /// Vérifie qu'un élément est visible (taille réelle, opaque) ; note l'échec sinon.
+    fn expect(&self, label: &str, visible: bool) {
+        let shown = ElementHandle::find_by_accessible_label(&self.galerie, label)
+            .any(|e| e.is_valid() && e.size().width > 0.0 && e.size().height > 0.0 && e.computed_opacity() > 0.5);
+        if shown != visible {
+            println!("  ÉCHEC : « {label} » devrait être {}", if visible { "visible" } else { "absent" });
+            self.failures.set(self.failures.get() + 1);
+        }
+    }
+
+    fn hover(&self, label: &str) {
+        let Some(e) = self.find(label) else { return };
+        let pos = e.absolute_position();
+        let size = e.size();
+        let at = slint::LogicalPosition::new(pos.x + size.width / 2.0, pos.y + size.height / 2.0);
+        self.galerie.window().dispatch_event(WindowEvent::PointerMoved { position: at });
+    }
+
+    fn key(&self, key: impl Into<SharedString>) {
+        let text: SharedString = key.into();
+        let win = self.galerie.window();
+        win.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+        win.dispatch_event(WindowEvent::KeyReleased { text });
+        self.wait(30);
+    }
+
+    fn ctrl(&self, letter: &str) {
+        let win = self.galerie.window();
+        win.dispatch_event(WindowEvent::KeyPressed { text: Key::Control.into() });
+        self.key(letter);
+        win.dispatch_event(WindowEvent::KeyReleased { text: Key::Control.into() });
+    }
+}
+
+fn main() {
+    // Moteur de test officiel : temps simulé, fenêtres surgissantes dans la fenêtre, vrai rendu logiciel.
+    slint::platform::set_platform(Box::new(i_slint_backend_testing::TestingBackend::new(
+        i_slint_backend_testing::TestingBackendOptions {
+            mock_time: true,
+            threading: true,
+            renderer_name: Some("software".into()),
+        },
+    )))
+    .unwrap();
+    let galerie = Galerie::new().unwrap();
+    galerie.window().set_size(PhysicalSize::new(W, H));
+    galerie.show().unwrap();
+
+    // Même logique que la galerie (toasts, palette).
+    let toasts = Rc::new(VecModel::<ToastData>::default());
+    galerie.set_toasts(toasts.clone().into());
+    let next = Rc::new(std::cell::Cell::new(1));
+    galerie.on_show_toast({
+        let toasts = toasts.clone();
+        move |kind| {
+            let id = next.get();
+            next.set(id + 1);
+            let (title, tone) = match kind {
+                0 => ("Déploiement terminé", Tone::Success),
+                2 => ("Échec de la synchronisation", Tone::Error),
+                _ => ("Nouvelle version disponible", Tone::Info),
+            };
+            toasts.push(ToastData {
+                id,
+                title: title.into(),
+                description: "Description d’exemple.".into(),
+                tone,
+                action: if kind == 2 { "Réessayer".into() } else { "".into() },
+                progress: -1.0,
+                auto_dismiss: true,
+            });
+        }
+    });
+    galerie.on_dismiss_toast({
+        let toasts = toasts.clone();
+        move |id| {
+            if let Some(i) = toasts.iter().position(|t| t.id == id) {
+                toasts.remove(i);
+            }
+        }
+    });
+
+    let commands: Vec<CommandEntry> = [("Nouveau déploiement", "Actions"), ("Réglages", "Résultats")]
+        .iter()
+        .map(|&(label, group)| CommandEntry { label: label.into(), group: group.into(), hint: "Chan".into(), icon: Default::default() })
+        .collect();
+    galerie.set_commands(Rc::new(VecModel::from(commands.clone())).into());
+    galerie.on_palette_query({
+        let weak = galerie.as_weak();
+        move |q| {
+            let q = q.to_lowercase();
+            let list: Vec<_> = commands.iter().filter(|c| c.label.to_lowercase().replace('é', "e").contains(&q)).cloned().collect();
+            weak.unwrap().set_commands(Rc::new(VecModel::from(list)).into());
+        }
+    });
+    galerie.on_run_command({
+        let weak = galerie.as_weak();
+        move |i| {
+            let g = weak.unwrap();
+            let label = g.get_commands().row_data(i as usize).map(|c| c.label).unwrap_or_default();
+            g.set_last_action(label);
+        }
+    });
+
+    let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures/verif");
+    std::fs::create_dir_all(&out).unwrap();
+    let b = Banc { failures: Default::default(), galerie, out };
+    b.wait(100);
+    if std::env::var("LISTER").is_ok() {
+        for e in ElementHandle::query_descendants(&b.galerie.root_element()).find_all().iter() {
+            if let Some(l) = e.accessible_label() { if !l.is_empty() { println!("{:?} {:?} {:?}", e.accessible_role(), l, e.absolute_position()); } }
+        }
+        return;
+    }
+    if std::env::var("DEBUG").is_ok() {
+        let show = |what: &str| {
+            for l in ["Supprimer…", "Supprimer ce déploiement ?", "Annuler", "Réduire le menu", "Agrandir le menu", "Actions", "Modifier"] {
+                for e in ElementHandle::find_by_accessible_label(&b.galerie, l) {
+                    println!("[{what}] {l:?} pos={:?} taille={:?} opacité={}", e.absolute_position(), e.size(), e.computed_opacity());
+                }
+            }
+        };
+        show("avant");
+        b.click("Supprimer…");
+        b.wait(500);
+        show("après Supprimer…");
+        b.click("Réduire le menu");
+        b.wait(500);
+        show("après Réduire");
+        b.click("Actions");
+        b.wait(400);
+        show("après Actions");
+        return;
+    }
+    b.shot("01-depart");
+
+    // Toasts
+    b.click("Succès");
+    b.click("Erreur avec action");
+    b.wait(400);
+    b.shot("02-toasts");
+
+    // Fenêtre de confirmation
+    b.click("Supprimer…");
+    b.wait(450);
+    b.shot("03-fenetre-ouverte");
+    b.expect("Supprimer ce déploiement ?", true);
+    b.key(Key::Escape);
+    b.wait(350);
+    b.shot("04-fenetre-fermee-echap");
+    b.expect("Supprimer ce déploiement ?", false);
+    b.click("Supprimer…");
+    b.wait(450);
+    b.click("Annuler");
+    b.wait(350);
+    b.shot("05-fenetre-annuler");
+
+    // Menu
+    b.click("Actions");
+    b.wait(300);
+    b.shot("06-menu-ouvert");
+    b.expect("Modifier", true);
+    b.key(Key::DownArrow);
+    b.key(Key::Return);
+    b.wait(300);
+    b.shot("07-menu-choix");
+    b.expect("Modifier", false);
+
+    // Palette
+    b.ctrl("k");
+    b.wait(100);
+    b.shot("08-palette");
+    for c in ["r", "e", "g", "l"] {
+        b.key(c);
+    }
+    b.wait(100);
+    b.shot("09-palette-filtre");
+    b.expect("Réglages", true);
+    b.expect("Nouveau déploiement", false);
+    b.key(Key::Return);
+    b.wait(200);
+    b.shot("10-palette-lancee");
+
+    // Les toasts partent seuls après 7 s.
+    b.wait(7500);
+    b.shot("10b-toasts-partis");
+    b.expect("Déploiement terminé", false);
+
+    // Barre latérale
+    b.click("Réduire le menu");
+    b.wait(500);
+    b.shot("11-barre-repliee");
+    b.expect("Agrandir le menu", true);
+    b.hover("Photos");
+    b.wait(500);
+    b.shot("12-barre-infobulle");
+    b.click("Agrandir le menu");
+    b.wait(500);
+
+    // Liste déroulante
+    b.click("Environnement");
+    b.wait(300);
+    b.shot("13-liste-ouverte");
+    b.expect("Local", true);
+    b.key(Key::DownArrow);
+    b.key(Key::Return);
+    b.wait(300);
+    b.shot("14-liste-choix");
+
+    // Focus clavier : depuis le bouton « Primaire », deux tabulations.
+    b.click("Primaire");
+    b.key(Key::Tab);
+    b.key(Key::Tab);
+    b.wait(100);
+    b.shot("15-focus-clavier");
+
+    // Thème sombre
+    b.galerie.global::<ChanTheme>().set_dark(true);
+    b.wait(300);
+    b.shot("16-sombre");
+    let failures = b.failures.get();
+    if failures > 0 {
+        eprintln!("{failures} vérification(s) en échec");
+        std::process::exit(1);
+    }
+    println!("Toutes les vérifications passent.");
+}

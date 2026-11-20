@@ -687,6 +687,7 @@ dependencies = [
 name = "chanui"
 version = "0.1.0"
 dependencies = [
+ "i-slint-backend-testing",
  "image",
  "slint",
  "slint-build",

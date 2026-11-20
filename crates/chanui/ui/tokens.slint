@@ -3,7 +3,8 @@ import { Palette } from "std-widgets.slint";
 
 export global ChanTheme {
     in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
-    // À brancher sur le réglage « réduire les animations » du système.
+    // Les `animate` suivent déjà le réglage « réduire les animations » du système (Slint) ;
+    // cette propriété coupe en plus les boucles (indicateur de chargement, squelette).
     in-out property <bool> reduced-motion: false;
     out property <color> background: dark ? #1A1613 : #FAF7F2;
     out property <color> bar: dark ? #211C18 : #FFFFFF;
