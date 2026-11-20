@@ -13,5 +13,7 @@ slint = { version = "1.19", default-features = false, features = ["std", "compat
 slint-build = "1.19"
 
 [dev-dependencies]
+# Encodeur QR pour la galerie seulement : les apps fournissent leur propre matrice.
+qrcode = { version = "0.14", default-features = false }
 i-slint-backend-testing = { version = "1.19", features = ["renderer-software"] }
 image = { version = "0.25", default-features = false, features = ["png"] }

@@ -7,6 +7,7 @@ import {
     NavItem, MenuEntry, CommandEntry, TopBar, Sidebar, Tabs, Segmented, Breadcrumb, Pagination, Menu, Modal, CommandPalette,
     Card, CardButton, Avatar, AvatarGroup, ListFrame, ListRow, ListText, TableCell, TableColumn, Table,
     Accordion, ChatBubble, UploadData, DropZone, AudioPlayer,
+    StatusKind, StatusPage, WelcomeScreen, ContextMenu, BottomTabEntry, BottomTabs, BottomSheet, TourStepEntry, Tour, QrPairing,
     ChanDate, DatePicker, TimeField, StepEntry, Stepper, Slider, TagInput, SortableList,
     LogLevel, LogEntry, LogViewer, TrendDirection, StatCard, Gauge, TreeRow, FileTree, DiffKind, DiffRow, DiffViewer,
 } from "index.slint";
@@ -85,6 +86,12 @@ export component Galerie inherits Window {
     callback tag-added(name: string);
     callback tag-removed(index: int);
     in property <[string]> order;
+    property <int> status-kind: 4;
+    property <int> mobile-tab;
+    in property <string> qr-path;
+    in property <int> qr-size: 29;
+    in property <string> qr-code;
+    callback qr-renew();
     callback order-moved(from: int, to: int);
     callback browse-files();
     callback remove-upload(id: int);
@@ -108,7 +115,7 @@ export component Galerie inherits Window {
             if event.modifiers.control && (event.text == "k" || event.text == "K") { palette.open(); return accept; }
             reject
         }
-        ScrollView {
+        scroller := ScrollView {
             VerticalLayout {
                 padding: 32px;
                 spacing: 32px;
@@ -555,6 +562,111 @@ export component Galerie inherits Window {
                     Text { text: "Espace pour saisir, flèches pour déplacer, Espace pour poser, Échap pour annuler."; color: ChanTheme.text-muted; font-size: ChanType.small-size; }
                     SortableList { label: "Ordre de démarrage"; items: root.order; moved(a, b) => { root.order-moved(a, b); } }
                 }
+
+                Section {
+                    title: "Pages et mobile";
+                    note: "Pages d’état, premier écran, menu contextuel, navigation et feuille du bas pour téléphone, visite guidée, appairage.";
+                    Caption { text: "Pages d’état"; }
+                    Segmented {
+                        label: "Page affichée";
+                        options: ["404", "500", "Session", "Accès", "VPN"];
+                        option-width: 80px;
+                        current-index <=> root.status-kind;
+                    }
+                    status-frame := Rectangle {
+                        border-radius: 24px;
+                        border-width: 1px;
+                        border-color: ChanTheme.border;
+                        background: ChanTheme.background;
+                        StatusPage {
+                            kind: root.status-kind == 0 ? StatusKind.not-found : root.status-kind == 1 ? StatusKind.error
+                                : root.status-kind == 2 ? StatusKind.expired : root.status-kind == 3 ? StatusKind.forbidden : StatusKind.no-vpn;
+                            steps: root.status-kind == 4 ? ["Ouvre l’app NetBird.", "Clique sur « Se connecter ».", "Reviens ici et réessaie."] : [];
+                            detail: root.status-kind == 1 ? "Incident 7f3a-21c (exemple)" : "";
+                            Button { text: root.status-kind == 2 ? "Se reconnecter" : root.status-kind == 3 ? "Demander l’accès" : root.status-kind == 0 ? "Retour à l’accueil" : "Réessayer"; }
+                        }
+                    }
+                    Caption { text: "Première connexion"; }
+                    Rectangle {
+                        border-radius: 24px;
+                        border-width: 1px;
+                        border-color: ChanTheme.border;
+                        clip: true;
+                        WelcomeScreen {
+                            app: "Chandeploy";
+                            initial: "C";
+                            title: "Bienvenue";
+                            subtitle: "Crée ton compte pour commencer. Tu pourras tout changer plus tard.";
+                            footer: "Compte invité par un administrateur (exemple).";
+                            TextField { label: "Nom affiché"; placeholder: "Ton prénom"; }
+                            TextField { label: "Mot de passe"; input-type: InputType.password; help: "12 caractères au moins."; }
+                            Button { text: "Créer mon compte"; }
+                        }
+                    }
+                    Caption { text: "Menu contextuel"; }
+                    ContextMenu {
+                        items: [
+                            { label: "Ouvrir", icon: ChanIcons.layers },
+                            { label: "Copier le lien", icon: ChanIcons.link, shortcut: "Ctrl C" },
+                            { label: "Supprimer", icon: ChanIcons.trash-2, danger: true, separator: true },
+                        ];
+                        activated(i) => { root.last-action = ["Ouvrir", "Copier le lien", "Supprimer"][i]; }
+                        context-zone := Rectangle {
+                            height: 96px;
+                            border-radius: 20px;
+                            border-width: 2px;
+                            border-color: ChanTheme.border-strong;
+                            background: ChanTheme.sunken;
+                            accessible-role: button;
+                            accessible-label: "Zone du menu contextuel";
+                            Text {
+                                text: "Clic droit ici, ou touche Menu au clavier" + (root.last-action != "" ? " (dernier choix : " + root.last-action + ")" : "");
+                                color: ChanTheme.text-muted;
+                                font-size: ChanType.label-size;
+                            }
+                        }
+                    }
+                    Caption { text: "Téléphone"; }
+                    phone := Rectangle {
+                        width: 390px;
+                        height: 560px;
+                        border-radius: 44px;
+                        border-width: 8px;
+                        border-color: ChanTheme.border-strong;
+                        background: ChanTheme.background;
+                        clip: true;
+                        VerticalLayout {
+                            padding: 8px;
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 16px;
+                                Text { text: "Onglet : " + ["accueil", "apps", "alertes", "compte"][root.mobile-tab]; horizontal-alignment: center; color: ChanTheme.text-muted; }
+                                HorizontalLayout { alignment: center; Button { text: "Ouvrir la feuille du bas"; clicked => { sheet.open(); } } }
+                            }
+                            BottomTabs {
+                                label: "Navigation mobile";
+                                current <=> root.mobile-tab;
+                                tabs: [
+                                    { label: "Accueil", icon: ChanIcons.house },
+                                    { label: "Apps", icon: ChanIcons.layout-grid },
+                                    { label: "Alertes", icon: ChanIcons.bell, badge: 3 },
+                                    { label: "Compte", icon: ChanIcons.user },
+                                ];
+                            }
+                        }
+                    }
+                    Caption { text: "Visite guidée"; }
+                    Line { Button { text: "Lancer la visite"; variant: secondary; clicked => { tour.start(); } } }
+                    Caption { text: "Appairage"; }
+                    qr := QrPairing {
+                        qr-path: root.qr-path;
+                        qr-size: root.qr-size;
+                        code: root.qr-code;
+                        expires-in: 120s;
+                        instructions: "Scanne ce code avec l’app Chanbeep, ou tape le code ci-dessous.";
+                        renew => { root.qr-renew(); }
+                    }
+                }
             }
         }
     }
@@ -570,6 +682,31 @@ export component Galerie inherits Window {
         items: root.commands;
         query-changed(q) => { root.palette-query(q); }
         activated(i) => { root.run-command(i); }
+    }
+    sheet := BottomSheet {
+        title: "Partager le service";
+        Text { text: "Glisse la poignée vers le bas, touche le fond ou appuie sur Échap pour fermer."; color: ChanTheme.text-muted; wrap: word-wrap; }
+        Line {
+            Button { text: "Annuler"; variant: secondary; clicked => { sheet.close(); } }
+            Button { text: "Copier le lien"; clicked => { sheet.close(); } }
+        }
+    }
+    tour := Tour {
+        // Fait défiler la galerie pour centrer la zone de l'étape.
+        step-shown(i) => {
+            let y = i == 0 ? status-frame.absolute-position.y : i == 1 ? phone.absolute-position.y : qr.absolute-position.y;
+            let h = i == 0 ? status-frame.height : i == 1 ? phone.height : qr.height;
+            scroller.viewport-y = Math.min(0px, Math.max(scroller.visible-height - scroller.viewport-height,
+                scroller.viewport-y + (root.height - h) / 2 - y));
+        }
+        steps: [
+            { title: "Les pages d’état", text: "Une page claire pour chaque impasse : introuvable, erreur, session, accès, VPN.",
+              x: status-frame.absolute-position.x, y: status-frame.absolute-position.y, width: status-frame.width, height: status-frame.height },
+            { title: "Sur téléphone", text: "Les onglets du bas remplacent la barre latérale.",
+              x: phone.absolute-position.x, y: phone.absolute-position.y, width: phone.width, height: phone.height },
+            { title: "L’appairage", text: "Un code QR à scanner, et un code court si l’appareil ne peut pas scanner.",
+              x: qr.absolute-position.x, y: qr.absolute-position.y, width: qr.width, height: qr.height },
+        ];
     }
     ToastStack {
         toasts: root.toasts;

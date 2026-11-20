@@ -11,6 +11,7 @@ slint::include_modules!();
 include!("shared/uploads.rs");
 include!("shared/data.rs");
 include!("shared/inputs.rs");
+include!("shared/pages.rs");
 
 const W: u32 = 1100;
 const H: u32 = 900;
@@ -113,6 +114,38 @@ impl Banc {
             println!("  ÉCHEC : ordre {got:?}, attendu {want:?}");
             self.failures.set(self.failures.get() + 1);
         }
+    }
+
+    fn right_click(&self, label: &str) {
+        let Some(e) = self.find(label) else { return };
+        let p = e.absolute_position();
+        let at = slint::LogicalPosition::new(p.x + e.size().width / 2.0, p.y + e.size().height / 2.0);
+        let win = self.galerie.window();
+        win.dispatch_event(WindowEvent::PointerMoved { position: at });
+        win.dispatch_event(WindowEvent::PointerPressed { position: at, button: PointerEventButton::Right });
+        win.dispatch_event(WindowEvent::PointerReleased { position: at, button: PointerEventButton::Right });
+        self.wait(30);
+    }
+
+    /// Glisse depuis le haut de l'élément `label` (décalé de `dx`), de `dy` pixels, en dix pas.
+    fn drag_from(&self, label: &str, dx: f32, dy: f32) {
+        let Some(e) = self.try_find(label) else {
+            println!("  ÉCHEC : élément introuvable : {label}");
+            self.failures.set(self.failures.get() + 1);
+            return;
+        };
+        let p = e.absolute_position();
+        let mut at = slint::LogicalPosition::new(p.x + e.size().width / 2.0 + dx, p.y + 12.0);
+        let win = self.galerie.window();
+        win.dispatch_event(WindowEvent::PointerMoved { position: at });
+        win.dispatch_event(WindowEvent::PointerPressed { position: at, button: PointerEventButton::Left });
+        for _ in 0..10 {
+            at.y += dy / 10.0;
+            win.dispatch_event(WindowEvent::PointerMoved { position: at });
+            self.wait(20);
+        }
+        win.dispatch_event(WindowEvent::PointerReleased { position: at, button: PointerEventButton::Left });
+        win.dispatch_event(WindowEvent::PointerExited);
     }
 
     /// Glisse la poignée de la ligne `label` de `dy` pixels (vers le haut si négatif).
@@ -237,6 +270,7 @@ fn main() {
     wire_uploads(&galerie);
     wire_data(&galerie);
     wire_inputs(&galerie);
+    wire_pages(&galerie);
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures/verif");
     std::fs::create_dir_all(&out).unwrap();
     let b = Banc { failures: Default::default(), galerie, out };
@@ -482,6 +516,66 @@ fn main() {
     b.wait(300);
     b.shot("27-liste-souris");
     b.expect_order(&["Photos", "Serveur MCP", "Journal de vie", "Panel de comptes"]);
+
+    // Pages d'état : bascule sur « VPN ».
+    b.click("VPN");
+    b.wait(200);
+    b.expect("Pas de connexion au VPN", true);
+    b.shot("28-page-vpn");
+    b.click("Session");
+    b.wait(200);
+    b.expect("Session expirée", true);
+
+    // Menu contextuel : clic droit, flèche bas, Entrée.
+    b.right_click("Zone du menu contextuel");
+    b.wait(300);
+    b.shot("29-menu-contextuel");
+    b.expect("Copier le lien", true);
+    b.key(Key::DownArrow);
+    b.key(Key::Return);
+    b.wait(300);
+    b.expect("Copier le lien", false);
+    if b.galerie.get_last_action() != "Copier le lien" {
+        println!("  ÉCHEC : choix du menu contextuel : {:?}", b.galerie.get_last_action());
+        b.failures.set(b.failures.get() + 1);
+    }
+
+    // Téléphone : onglet « Alertes ».
+    b.click("Alertes, 3");
+    b.wait(200);
+    b.expect("Onglet : alertes", true);
+
+    // Feuille du bas : Échap ferme ; glisser la poignée vers le bas ferme aussi.
+    b.click("Ouvrir la feuille du bas");
+    b.wait(500);
+    b.shot("30-feuille");
+    b.expect("Partager le service", true);
+    b.key(Key::Escape);
+    b.wait(400);
+    b.expect("Partager le service", false);
+    b.click("Ouvrir la feuille du bas");
+    b.wait(500);
+    b.drag_from("Partager le service", 0.0, 200.0);
+    b.wait(400);
+    b.expect("Partager le service", false);
+
+    // Visite guidée : trois étapes à l'Entrée.
+    b.click("Lancer la visite");
+    b.wait(500);
+    b.shot("31-visite");
+    b.expect("Les pages d’état", true);
+    b.key(Key::Return);
+    b.wait(400);
+    b.expect("Sur téléphone", true);
+    b.key(Key::Return);
+    b.key(Key::Return);
+    b.wait(300);
+    b.expect("L’appairage", false);
+
+    // Appairage : code QR et code à taper.
+    b.find("Code QR à scanner");
+    b.shot("32-appairage");
+    b.expect("Code QR à scanner", true);
 
     // Thème sombre
     b.galerie.global::<ChanTheme>().set_dark(true);
