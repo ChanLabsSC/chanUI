@@ -154,6 +154,10 @@ export function buildSlint(t) {
     // Survol et état actif des éléments neutres : teintés eux aussi.
     active: `custom-accent.mix(dark ? ${bg(dark)} : ${bg(light)}, 0.26)`,
   };
+  // Fonds et bordures neutres : une légère teinte, assez pour sentir la couleur sans gêner la lecture.
+  for (const name of ['background', 'bar', 'surface', 'sunken', 'input', 'border', 'border-strong']) {
+    custom[name] = `custom-accent.mix(dark ? ${dark.get(name)[1]} : ${light.get(name)[1]}, 0.1)`;
+  }
   for (const [name, [type, v]] of light) {
     const d = dark.get(name);
     if (!d) throw new Error(`Token « ${name} » absent du thème sombre`);

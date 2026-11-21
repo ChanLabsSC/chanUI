@@ -9,14 +9,14 @@ export global ChanTheme {
     // Couleur d'accent choisie par l'app ou l'utilisateur ; transparente : celle du thème.
     // Survol, fond doux, texte d’accent et fond actif des éléments neutres en sont dérivés.
     in property <color> custom-accent: transparent;
-    out property <color> background: dark ? #1A1613 : #FAF7F2;
-    out property <color> bar: dark ? #211C18 : #FFFFFF;
-    out property <color> surface: dark ? #26201B : #FFFFFF;
-    out property <color> sunken: dark ? #1F1A16 : #F3EDE3;
-    out property <color> input: dark ? #1F1A16 : #FFFFFF;
+    out property <color> background: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #1A1613 : #FAF7F2, 0.1)) : (dark ? #1A1613 : #FAF7F2);
+    out property <color> bar: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #211C18 : #FFFFFF, 0.1)) : (dark ? #211C18 : #FFFFFF);
+    out property <color> surface: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #26201B : #FFFFFF, 0.1)) : (dark ? #26201B : #FFFFFF);
+    out property <color> sunken: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #1F1A16 : #F3EDE3, 0.1)) : (dark ? #1F1A16 : #F3EDE3);
+    out property <color> input: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #1F1A16 : #FFFFFF, 0.1)) : (dark ? #1F1A16 : #FFFFFF);
     out property <color> active: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #1A1613 : #FAF7F2, 0.26)) : (dark ? #342B24 : #F0E7DA);
-    out property <color> border: dark ? #3A312A : #EAE3D8;
-    out property <color> border-strong: dark ? #52463C : #D6CCBC;
+    out property <color> border: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #3A312A : #EAE3D8, 0.1)) : (dark ? #3A312A : #EAE3D8);
+    out property <color> border-strong: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #52463C : #D6CCBC, 0.1)) : (dark ? #52463C : #D6CCBC);
     out property <color> text: dark ? #F3ECE3 : #2A2622;
     out property <color> text-muted: dark ? #A89C8F : #6B635A;
     out property <color> accent: custom-accent.alpha > 0 ? (custom-accent) : (dark ? #E9805B : #B94A25);
