@@ -152,7 +152,7 @@ export function buildSlint(t) {
     'accent-soft': `custom-accent.mix(dark ? ${bg(dark)} : ${bg(light)}, 0.2)`,
     'accent-text': 'dark ? custom-accent.brighter(20%) : custom-accent.darker(20%)',
     // Survol et état actif des éléments neutres : teintés eux aussi.
-    active: `custom-accent.mix(dark ? ${bg(dark)} : ${bg(light)}, 0.14)`,
+    active: `custom-accent.mix(dark ? ${bg(dark)} : ${bg(light)}, 0.26)`,
   };
   for (const [name, [type, v]] of light) {
     const d = dark.get(name);
