@@ -9,7 +9,8 @@ export component FieldFrame inherits VerticalLayout {
     in property <string> help;
     in property <string> error;
     spacing: 6px;
-    Text {
+    // Sans libellé (champ de recherche, libellé déjà écrit à côté) : pas de ligne vide au-dessus du champ.
+    if root.label != "": Text {
         accessible-role: none;
         text: root.label;
         color: ChanTheme.text;
