@@ -141,11 +141,22 @@ export function buildSlint(t) {
     '    // Les `animate` suivent déjà le réglage « réduire les animations » du système (Slint) ;',
     '    // cette propriété coupe en plus les boucles (indicateur de chargement, squelette).',
     '    in-out property <bool> reduced-motion: false;',
+    "    // Couleur d'accent choisie par l'app ou l'utilisateur ; transparente : celle du thème.",
+    '    // Survol, fond doux et texte d’accent en sont dérivés (plus clairs en sombre, plus foncés en clair).',
+    '    in property <color> custom-accent: transparent;',
   );
+  const bg = (m) => m.get('background')[1];
+  const custom = {
+    accent: 'custom-accent',
+    'accent-hover': 'dark ? custom-accent.brighter(15%) : custom-accent.darker(15%)',
+    'accent-soft': `custom-accent.mix(dark ? ${bg(dark)} : ${bg(light)}, 0.2)`,
+    'accent-text': 'dark ? custom-accent.brighter(20%) : custom-accent.darker(20%)',
+  };
   for (const [name, [type, v]] of light) {
     const d = dark.get(name);
     if (!d) throw new Error(`Token « ${name} » absent du thème sombre`);
-    out.push(`    out property <${type}> ${name}: dark ? ${d[1]} : ${v};`);
+    const theme = `dark ? ${d[1]} : ${v}`;
+    out.push(`    out property <${type}> ${name}: ${custom[name] ? `custom-accent.alpha > 0 ? (${custom[name]}) : (${theme})` : theme};`);
   }
   out.push('}', '');
 

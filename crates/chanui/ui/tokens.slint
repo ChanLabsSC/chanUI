@@ -6,6 +6,9 @@ export global ChanTheme {
     // Les `animate` suivent déjà le réglage « réduire les animations » du système (Slint) ;
     // cette propriété coupe en plus les boucles (indicateur de chargement, squelette).
     in-out property <bool> reduced-motion: false;
+    // Couleur d'accent choisie par l'app ou l'utilisateur ; transparente : celle du thème.
+    // Survol, fond doux et texte d’accent en sont dérivés (plus clairs en sombre, plus foncés en clair).
+    in property <color> custom-accent: transparent;
     out property <color> background: dark ? #1A1613 : #FAF7F2;
     out property <color> bar: dark ? #211C18 : #FFFFFF;
     out property <color> surface: dark ? #26201B : #FFFFFF;
@@ -16,10 +19,10 @@ export global ChanTheme {
     out property <color> border-strong: dark ? #52463C : #D6CCBC;
     out property <color> text: dark ? #F3ECE3 : #2A2622;
     out property <color> text-muted: dark ? #A89C8F : #6B635A;
-    out property <color> accent: dark ? #E9805B : #B94A25;
-    out property <color> accent-hover: dark ? #F09574 : #A3401F;
-    out property <color> accent-soft: dark ? #3A2418 : #F7E3D9;
-    out property <color> accent-text: dark ? #F2A184 : #9E3C1B;
+    out property <color> accent: custom-accent.alpha > 0 ? (custom-accent) : (dark ? #E9805B : #B94A25);
+    out property <color> accent-hover: custom-accent.alpha > 0 ? (dark ? custom-accent.brighter(15%) : custom-accent.darker(15%)) : (dark ? #F09574 : #A3401F);
+    out property <color> accent-soft: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #1A1613 : #FAF7F2, 0.2)) : (dark ? #3A2418 : #F7E3D9);
+    out property <color> accent-text: custom-accent.alpha > 0 ? (dark ? custom-accent.brighter(20%) : custom-accent.darker(20%)) : (dark ? #F2A184 : #9E3C1B);
     out property <color> on-accent: dark ? #1A1613 : #FFFFFF;
     out property <color> danger: dark ? #FF9A87 : #B3261E;
     out property <color> danger-hover: dark ? #FFB2A3 : #9C1F18;
