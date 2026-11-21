@@ -73,3 +73,17 @@ describe('snap et move', () => {
     expect(move(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
   });
 });
+
+import { cssTime } from '../src/lib/motion';
+
+describe('cssTime', () => {
+  it('lit les durées en ms ou en s (CSS minifié)', () => {
+    document.documentElement.style.setProperty('--essai-a', '7000ms');
+    document.documentElement.style.setProperty('--essai-b', '7s');
+    document.documentElement.style.setProperty('--essai-c', '.24s');
+    expect(cssTime('--essai-a')).toBe(7000);
+    expect(cssTime('--essai-b')).toBe(7000);
+    expect(cssTime('--essai-c')).toBe(240);
+    expect(cssTime('--absente')).toBe(0);
+  });
+});

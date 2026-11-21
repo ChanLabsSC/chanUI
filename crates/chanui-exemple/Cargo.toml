@@ -1,0 +1,13 @@
+[package]
+name = "chanui-exemple"
+version = "0.1.0"
+edition = "2024"
+description = "Mini-app qui utilise ChanUI comme le ferait une vraie app (vérifie le branchement)"
+publish = false
+
+[dependencies]
+chanui = { path = "../chanui" }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "accessibility", "backend-winit", "renderer-skia"] }
+
+[build-dependencies]
+slint-build = "1.19"

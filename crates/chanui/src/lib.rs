@@ -1,4 +1,5 @@
-slint::include_modules!();
+// La galerie (ui/galerie.slint) est compilée pour les exemples seulement : les apps importent les composants
+// depuis leur propre .slint, avec `import { Button } from "@chanui";` (voir docs/utiliser-chanui.md).
 
 /// Logique des composants de données, identique à `data.ts` côté web.
 pub mod data {

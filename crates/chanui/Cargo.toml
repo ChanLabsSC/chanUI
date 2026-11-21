@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 description = "ChanUI pour les apps natives (Slint), thème Douceur"
 license = "GPL-3.0-only"
+# Donne aux apps qui dépendent de ChanUI le chemin de ses fichiers .slint (variable DEP_CHANUI_UI dans leur build.rs).
+links = "chanui"
 
 [dependencies]
 # Skia : texte net et régulier sur Windows (FemtoVG décalait certaines lettres). Le moteur logiciel sert aux captures.

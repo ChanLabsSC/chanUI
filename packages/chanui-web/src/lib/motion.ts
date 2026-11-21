@@ -8,9 +8,14 @@ function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
+/** Durée d'une variable CSS en ms. Les minifieurs réécrivent « 7000ms » en « 7s » : l'unité compte. */
+export function cssTime(name: string): number {
+  const v = cssVar(name);
+  return (v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000) || 0;
+}
+
 export function duration(name: Duration): number {
-  const v = cssVar(`--chanui-motion-duration-${name}`);
-  return v.endsWith('ms') ? parseFloat(v) : parseFloat(v) * 1000 || 0;
+  return cssTime(`--chanui-motion-duration-${name}`);
 }
 
 /** Résout une courbe cubic-bezier (x1, y1, x2, y2) : progression du temps → progression de l'animation. */

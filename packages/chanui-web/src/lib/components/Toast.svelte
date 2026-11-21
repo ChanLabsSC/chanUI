@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { X } from '@lucide/svelte';
   import { t } from '../i18n';
+  import { cssTime } from '../motion';
   import { dismiss, type Toast } from '../toasts.svelte';
   import { toneIcon } from './tone';
 
@@ -29,7 +30,7 @@
   }
 
   onMount(() => {
-    const fallback = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--chanui-motion-toast-stack-auto-dismiss'));
+    const fallback = cssTime('--chanui-motion-toast-stack-auto-dismiss');
     remaining = item.duration ?? fallback;
     if (document.hidden) holds.add('hidden');
     start();
