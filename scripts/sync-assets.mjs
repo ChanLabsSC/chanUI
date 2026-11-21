@@ -12,6 +12,7 @@ export const ICONS = [
   'circle-x', 'copy', 'ellipsis', 'file-text', 'folder-git-2', 'image', 'info', 'layers', 'link', 'mail',
   'message-square', 'music', 'pencil', 'plus', 'rocket', 'scroll-text', 'search', 'settings', 'sparkles', 'trash-2',
   'triangle-alert', 'users', 'x', 'play', 'pause', 'volume-2', 'volume-x', 'upload', 'file', 'trending-up', 'trending-down', 'folder', 'folder-open', 'calendar', 'clock', 'grip-vertical', 'compass', 'server-crash', 'lock', 'shield-off', 'house', 'layout-grid', 'user', 'refresh-cw',
+  'skip-back', 'skip-forward', 'list-ordered', 'list-music', 'list-start', 'heart', 'shuffle', 'disc-3', 'user-round', 'circle-minus', 'arrow-left', 'download', 'mic-vocal', 'moon', 'picture-in-picture-2', 'maximize-2',
 ];
 
 const FONTS = [
