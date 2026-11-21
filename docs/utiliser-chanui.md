@@ -132,6 +132,7 @@ Le but est de **changer l'apparence sans rien changer d'autre**.
 Uniquement les éléments d'interface :
 
 - un bouton maison devient `Button` ;
+- tout élément cliquable qui sert de bouton sans en être un (texte ou icône cliquable, bloc cliquable, lien qui déclenche une action au lieu d'ouvrir une page) devient aussi un `Button`, même s'il n'est pas cité ailleurs : même place, même action, même texte ;
 - un champ devient `TextField`, `Select`, `Checkbox`… ;
 - une notification devient `toast(…)` ;
 - une fenêtre de confirmation devient `Modal` ;
