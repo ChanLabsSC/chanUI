@@ -20,6 +20,7 @@ export global ChanTheme {
     out property <color> text: dark ? #F3ECE3 : #2A2622;
     out property <color> text-muted: dark ? #A89C8F : #6B635A;
     out property <color> accent: custom-accent.alpha > 0 ? (custom-accent) : (dark ? #E9805B : #B94A25);
+    out property <color> theme-accent: dark ? #E9805B : #B94A25;
     out property <color> accent-hover: custom-accent.alpha > 0 ? (dark ? custom-accent.brighter(15%) : custom-accent.darker(15%)) : (dark ? #F09574 : #A3401F);
     out property <color> accent-soft: custom-accent.alpha > 0 ? (custom-accent.mix(dark ? #1A1613 : #FAF7F2, 0.2)) : (dark ? #3A2418 : #F7E3D9);
     out property <color> accent-text: custom-accent.alpha > 0 ? (dark ? custom-accent.brighter(20%) : custom-accent.darker(20%)) : (dark ? #F2A184 : #9E3C1B);

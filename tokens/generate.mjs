@@ -157,6 +157,8 @@ export function buildSlint(t) {
     if (!d) throw new Error(`Token « ${name} » absent du thème sombre`);
     const theme = `dark ? ${d[1]} : ${v}`;
     out.push(`    out property <${type}> ${name}: ${custom[name] ? `custom-accent.alpha > 0 ? (${custom[name]}) : (${theme})` : theme};`);
+    // La couleur d'origine reste lisible, pour proposer de revenir à elle.
+    if (name === 'accent') out.push(`    out property <${type}> theme-accent: ${theme};`);
   }
   out.push('}', '');
 
