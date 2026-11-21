@@ -142,7 +142,7 @@ export function buildSlint(t) {
     '    // cette propriété coupe en plus les boucles (indicateur de chargement, squelette).',
     '    in-out property <bool> reduced-motion: false;',
     "    // Couleur d'accent choisie par l'app ou l'utilisateur ; transparente : celle du thème.",
-    '    // Survol, fond doux et texte d’accent en sont dérivés (plus clairs en sombre, plus foncés en clair).',
+    '    // Survol, fond doux, texte d’accent et fond actif des éléments neutres en sont dérivés.',
     '    in property <color> custom-accent: transparent;',
   );
   const bg = (m) => m.get('background')[1];
@@ -151,6 +151,8 @@ export function buildSlint(t) {
     'accent-hover': 'dark ? custom-accent.brighter(15%) : custom-accent.darker(15%)',
     'accent-soft': `custom-accent.mix(dark ? ${bg(dark)} : ${bg(light)}, 0.2)`,
     'accent-text': 'dark ? custom-accent.brighter(20%) : custom-accent.darker(20%)',
+    // Survol et état actif des éléments neutres : teintés eux aussi.
+    active: `custom-accent.mix(dark ? ${bg(dark)} : ${bg(light)}, 0.14)`,
   };
   for (const [name, [type, v]] of light) {
     const d = dark.get(name);
