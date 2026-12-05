@@ -1,8 +1,8 @@
-// Écran d'exemple : la disposition est celle de l'app ; seuls les éléments viennent de ChanUI.
+// Example screen: the layout belongs to the app; only the elements come from ChanUI.
 import { ChanTheme, ChanType, Button, TextField, Switch, Alert, Badge, Card } from "@chanui";
 
 export component App inherits Window {
-    title: "Exemple ChanUI";
+    title: "ChanUI example";
     default-font-family: "Nunito";
     preferred-width: 520px;
     background: ChanTheme.background;
@@ -10,19 +10,19 @@ export component App inherits Window {
     VerticalLayout {
         padding: 32px;
         spacing: 16px;
-        Text { text: "Réglages du service"; color: ChanTheme.text; font-size: ChanType.title2-size; font-weight: ChanType.title2-weight; }
-        Alert { tone: info; title: "Maintenance prévue"; text: "Les services redémarrent dimanche à 3 h."; }
+        Text { text: "Service settings"; color: ChanTheme.text; font-size: ChanType.title2-size; font-weight: ChanType.title2-weight; }
+        Alert { tone: info; title: "Scheduled maintenance"; text: "Services restart on Sunday at 3 am."; }
         Card {
             VerticalLayout {
                 padding: 20px;
                 spacing: 16px;
-                TextField { label: "Nom du service"; text: "Panel de comptes"; }
+                TextField { label: "Service name"; text: "Accounts panel"; }
                 Switch { text: "Notifications"; checked: true; }
                 HorizontalLayout {
                     spacing: 12px;
                     alignment: end;
-                    Badge { tone: success; text: "En ligne"; }
-                    Button { text: "Enregistrer"; clicked => { root.saved(); } }
+                    Badge { tone: success; text: "Online"; }
+                    Button { text: "Save"; clicked => { root.saved(); } }
                 }
             }
         }

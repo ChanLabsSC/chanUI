@@ -5,7 +5,7 @@ const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 async function open(page: Page, theme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/gallery/');
   await page.evaluate(() => document.fonts.ready);
 }
 

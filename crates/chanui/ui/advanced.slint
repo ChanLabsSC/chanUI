@@ -265,7 +265,7 @@ export struct UploadData {
  *  (`browse`), et l'app affiche le sélecteur de fichiers. */
 export component DropZone {
     in property <string> label;
-    in property <string> hint: @tr("Clique ou appuie sur Entrée pour choisir des fichiers");
+    in property <string> hint: @tr("Click or press Enter to choose files");
     in property <string> help;
     in property <bool> enabled: true;
     in property <[UploadData]> uploads;
@@ -352,7 +352,7 @@ export component DropZone {
             background: ChanTheme.surface;
             accessible-role: list-item;
             accessible-label: u.name;
-            accessible-description: u.error != "" ? u.error : u.progress >= 100 ? @tr("Envoyé") : u.size;
+            accessible-description: u.error != "" ? u.error : u.progress >= 100 ? @tr("Uploaded") : u.size;
             row := HorizontalLayout {
                 padding: 10px;
                 padding-left: 12px;
@@ -380,7 +380,7 @@ export component DropZone {
                             accessible-role: none;
                         }
                         Text {
-                            text: u.error != "" ? @tr("Échec") : u.progress >= 100 ? @tr("Envoyé") : u.size;
+                            text: u.error != "" ? @tr("Failed") : u.progress >= 100 ? @tr("Uploaded") : u.size;
                             color: ChanTheme.text-muted;
                             font-size: ChanType.small-size;
                             horizontal-stretch: 0;
@@ -396,7 +396,7 @@ export component DropZone {
                     if u.error == "" && u.progress < 100: ProgressBar { label: u.name; value: u.progress; compact: true; }
                 }
                 RemoveButton {
-                    label: @tr("Retirer {}", u.name);
+                    label: @tr("Remove {}", u.name);
                     clicked => { root.remove(u.id); }
                 }
             }
@@ -453,7 +453,7 @@ export component AudioPlayer inherits Rectangle {
                     easing: play-area.pressed ? ChanMotion.easing-soft : ChanMotion.easing-enter;
                 }
                 accessible-role: button;
-                accessible-label: root.playing ? @tr("Pause") : @tr("Lire");
+                accessible-label: root.playing ? @tr("Pause") : @tr("Play");
                 accessible-action-default => { root.toggle-play(); }
                 Icon { source: root.playing ? ChanIcons.pause : ChanIcons.play; size: 20px; color: ChanTheme.on-accent; }
                 play-area := TouchArea { mouse-cursor: pointer; clicked => { root.toggle-play(); } }
@@ -502,7 +502,7 @@ export component AudioPlayer inherits Rectangle {
             track := Rectangle {
                 height: 24px;
                 accessible-role: slider;
-                accessible-label: @tr("Position de lecture");
+                accessible-label: @tr("Playback position");
                 accessible-value: root.clock(root.position) + " / " + root.clock(root.length);
                 accessible-value-minimum: 0;
                 accessible-value-maximum: root.length / 1s;
@@ -563,7 +563,7 @@ export component AudioPlayer inherits Rectangle {
                 background: mute-area.has-hover ? ChanTheme.active : transparent;
                 animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
                 accessible-role: button;
-                accessible-label: root.muted ? @tr("Remettre le son") : @tr("Couper le son");
+                accessible-label: root.muted ? @tr("Unmute") : @tr("Mute");
                 accessible-checkable: true;
                 accessible-checked: root.muted;
                 accessible-action-default => { root.toggle-mute(); }

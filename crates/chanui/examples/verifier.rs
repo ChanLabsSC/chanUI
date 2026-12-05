@@ -208,6 +208,7 @@ fn main() {
     )))
     .unwrap();
     let galerie = Galerie::new().unwrap();
+    slint::select_bundled_translation("fr").expect("French translation is bundled");
     galerie.window().set_size(PhysicalSize::new(W, H));
     galerie.show().unwrap();
 

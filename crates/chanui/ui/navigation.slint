@@ -68,7 +68,7 @@ export component TopBar inherits Rectangle {
     height: 64px;
     background: ChanTheme.bar;
     accessible-role: navigation;
-    accessible-label: @tr("Applications");
+    accessible-label: @tr("Apps");
     Rectangle { y: parent.height - 1px; height: 1px; background: ChanTheme.border; }
     HorizontalLayout {
         padding-left: 24px;
@@ -133,7 +133,7 @@ export component TopBar inherits Rectangle {
             height: 40px;
             width: search-row.preferred-width;
             accessible-role: button;
-            accessible-label: @tr("Rechercher");
+            accessible-label: @tr("Search");
             accessible-action-default => { root.search(); }
             activated => { root.search(); }
             Rectangle {
@@ -147,7 +147,7 @@ export component TopBar inherits Rectangle {
                 padding-right: 14px;
                 spacing: 8px;
                 Icon { y: (parent.height - self.height) / 2; source: ChanIcons.search; size: ChanSize.icon-s; color: ChanTheme.text-muted; }
-                Text { text: @tr("Rechercher"); color: ChanTheme.text-muted; font-size: ChanType.label-size; vertical-alignment: center; accessible-role: none; }
+                Text { text: @tr("Search"); color: ChanTheme.text-muted; font-size: ChanType.label-size; vertical-alignment: center; accessible-role: none; }
                 Rectangle {
                     y: (parent.height - self.height) / 2;
                     height: 22px;
@@ -176,7 +176,7 @@ export component Sidebar inherits Rectangle {
     animate width { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-enter; }
     background: ChanTheme.bar;
     accessible-role: navigation;
-    accessible-label: root.heading != "" ? root.heading : @tr("Navigation principale");
+    accessible-label: root.heading != "" ? root.heading : @tr("Main navigation");
     // Les libellés partent vite et reviennent après l'ouverture.
     property <float> label-opacity: root.collapsed ? 0 : 1;
     // Les libellés glissent de 8 px en même temps qu'ils s'effacent.
@@ -295,7 +295,7 @@ export component Sidebar inherits Rectangle {
             height: ChanSize.sidebar-item;
             radius: 16px;
             accessible-role: button;
-            accessible-label: root.collapsed ? @tr("Agrandir le menu") : @tr("Réduire le menu");
+            accessible-label: root.collapsed ? @tr("Expand menu") : @tr("Collapse menu");
             accessible-expandable: true;
             accessible-expanded: !root.collapsed;
             accessible-action-default => { root.collapsed = !root.collapsed; }
@@ -315,7 +315,7 @@ export component Sidebar inherits Rectangle {
             }
             Text {
                 x: 48px;
-                text: @tr("Réduire le menu");
+                text: @tr("Collapse menu");
                 color: ChanTheme.text-muted;
                 font-size: ChanType.body-bold-size;
                 font-weight: ChanType.body-bold-weight;
@@ -464,7 +464,7 @@ export component Breadcrumb {
     in property <[string]> items;
     callback navigate(index: int);
     accessible-role: navigation;
-    accessible-label: @tr("Fil d’Ariane");
+    accessible-label: @tr("Breadcrumb");
     HorizontalLayout {
         spacing: 8px;
         alignment: start;
@@ -531,7 +531,7 @@ export component Pagination {
             enabled: root.page > 1;
             opacity: self.enabled ? 1 : 0.45;
             accessible-role: button;
-            accessible-label: @tr("Précédent");
+            accessible-label: @tr("Previous");
             accessible-enabled: self.enabled;
             accessible-action-default => { root.go(root.page - 1); }
             activated => { root.go(root.page - 1); }
@@ -574,7 +574,7 @@ export component Pagination {
             enabled: root.page < root.pages;
             opacity: self.enabled ? 1 : 0.45;
             accessible-role: button;
-            accessible-label: @tr("Suivant");
+            accessible-label: @tr("Next");
             accessible-enabled: self.enabled;
             accessible-action-default => { root.go(root.page + 1); }
             activated => { root.go(root.page + 1); }
@@ -933,7 +933,7 @@ export component CommandPalette {
                         horizontal-stretch: 1;
                         Text {
                             x: 0;
-                            text: @tr("Rechercher partout…");
+                            text: @tr("Search everything…");
                             visible: root.query == "";
                             color: ChanTheme.text-muted;
                             font-size: 16px;
@@ -945,7 +945,7 @@ export component CommandPalette {
                             color: ChanTheme.text;
                             font-size: 16px;
                             vertical-alignment: center;
-                            accessible-label: @tr("Rechercher");
+                            accessible-label: @tr("Search");
                             edited => { root.active = 0; root.query-changed(self.text); }
                             key-pressed(event) => {
                                 if event.text == Key.DownArrow { root.active = Math.mod(root.active + 1, Math.max(1, root.items.length)); return accept; }
@@ -969,10 +969,10 @@ export component CommandPalette {
                 VerticalLayout {
                     padding: 8px;
                     accessible-role: list;
-                    accessible-label: @tr("Palette de commandes");
+                    accessible-label: @tr("Command palette");
                     if root.items.length == 0: Text {
                         height: 64px;
-                        text: @tr("Aucun résultat");
+                        text: @tr("No results");
                         color: ChanTheme.text-muted;
                         horizontal-alignment: center;
                         vertical-alignment: center;

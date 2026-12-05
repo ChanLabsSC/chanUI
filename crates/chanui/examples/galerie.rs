@@ -49,6 +49,8 @@ fn filter_commands(query: &str) -> Vec<CommandEntry> {
 
 fn main() -> Result<(), slint::PlatformError> {
     let galerie = Galerie::new()?;
+    // The gallery demo text is French: show the components in French too.
+    slint::select_bundled_translation("fr").expect("French translation is bundled");
     let toasts = Rc::new(VecModel::<ToastData>::default());
     galerie.set_toasts(toasts.clone().into());
     galerie.set_commands(Rc::new(VecModel::from(filter_commands(""))).into());

@@ -41,13 +41,13 @@
     if (!disabled) take(e.dataTransfer?.files);
   }
   function size(n: number) {
-    const units = ['o', 'Ko', 'Mo', 'Go'];
+    const units = t('sizeUnits').split(',');
     let i = 0;
     while (n >= 1024 && i < units.length - 1) {
       n /= 1024;
       i++;
     }
-    return `${n.toLocaleString('fr-FR', { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
+    return `${n.toLocaleString(t('locale'), { maximumFractionDigits: i ? 1 : 0 })} ${units[i]}`;
   }
 </script>
 

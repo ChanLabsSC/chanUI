@@ -23,10 +23,10 @@ export struct LogEntry {
 
 export global ChanLog {
     public pure function name(level: LogLevel) -> string {
-        if level == LogLevel.debug { return @tr("Détail"); }
+        if level == LogLevel.debug { return @tr("Debug"); }
         if level == LogLevel.info { return @tr("Info"); }
-        if level == LogLevel.warn { return @tr("Alerte"); }
-        return @tr("Erreur");
+        if level == LogLevel.warn { return @tr("Warning"); }
+        return @tr("Error");
     }
     public pure function tone(level: LogLevel) -> Tone {
         if level == LogLevel.info { return Tone.info; }
@@ -150,7 +150,7 @@ export component LogViewer inherits Rectangle {
                         padding-bottom: 3px;
                         spacing: 12px;
                         accessible-role: list-item;
-                        accessible-label: e.time + " " + ChanLog.name(e.level) + " " + e.source + " : " + e.message;
+                        accessible-label: e.time + " " + ChanLog.name(e.level) + " " + e.source + ": " + e.message;
                         Text {
                             text: e.time;
                             color: ChanTheme.text-muted;
@@ -189,7 +189,7 @@ export component LogViewer inherits Rectangle {
                 }
             }
             if !debug.on && !info.on && !warn.on && !error.on: Text {
-                text: @tr("Aucune ligne pour ces niveaux");
+                text: @tr("No lines for these levels");
                 color: ChanTheme.text-muted;
                 font-size: ChanType.small-size;
             }
@@ -291,7 +291,7 @@ export component Gauge {
     in property <string> detail;
     property <float> pct: Math.round(Math.clamp(root.value, 0, 100));
     property <int> level: root.pct > 90 ? 2 : root.pct >= 70 ? 1 : 0;
-    property <string> level-text: root.level == 2 ? @tr("Critique") : root.level == 1 ? @tr("Attention") : @tr("Normal");
+    property <string> level-text: root.level == 2 ? @tr("Critical") : root.level == 1 ? @tr("Warning") : @tr("Normal");
     property <color> fg: root.level == 2 ? ChanTheme.error-text : root.level == 1 ? ChanTheme.warning-text : ChanTheme.success-text;
     // Arc animé : anneau ouvert en bas, de 135° à 405° (270°).
     property <float> shown: root.pct;
@@ -481,7 +481,7 @@ export component DiffViewer inherits Rectangle {
     clip: true;
     accessible-role: groupbox;
     accessible-label: root.label;
-    accessible-description: @tr("{} lignes ajoutées, {} retirées", root.added, root.removed);
+    accessible-description: @tr("{} lines added, {} removed", root.added, root.removed);
     VerticalLayout {
         HorizontalLayout {
             padding: 12px;
@@ -497,7 +497,7 @@ export component DiffViewer inherits Rectangle {
             height: 20px;
             background: line.kind == DiffKind.add ? ChanTheme.success-background : line.kind == DiffKind.del ? ChanTheme.error-background : transparent;
             accessible-role: list-item;
-            accessible-label: (line.kind == DiffKind.add ? @tr("ajoutée") + " : " : line.kind == DiffKind.del ? @tr("retirée") + " : " : "") + line.text;
+            accessible-label: (line.kind == DiffKind.add ? @tr("added") + ": " : line.kind == DiffKind.del ? @tr("removed") + ": " : "") + line.text;
             HorizontalLayout {
                 Text { width: 36px; text: line.old; horizontal-alignment: right; vertical-alignment: center; color: ChanTheme.text-muted; font-family: ChanType.mono-family; font-size: ChanType.mono-size; accessible-role: none; }
                 Text { width: 36px; text: line.new; horizontal-alignment: right; vertical-alignment: center; color: ChanTheme.text-muted; font-family: ChanType.mono-family; font-size: ChanType.mono-size; accessible-role: none; }

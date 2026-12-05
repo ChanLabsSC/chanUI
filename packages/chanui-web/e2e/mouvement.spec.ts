@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/gallery/');
 });
 
 test('segments : la pastille se place sous l’option choisie', async ({ page }) => {
-  await page.getByRole('radio', { name: 'Mois' }).click();
-  const box = await page.getByRole('radio', { name: 'Mois' }).boundingBox();
+  await page.getByRole('radio', { name: 'Month' }).click();
+  const box = await page.getByRole('radio', { name: 'Month' }).boundingBox();
   await expect(async () => {
     const pill = await page.locator('.chanui-segmented .pill').first().boundingBox();
     expect(Math.abs(pill!.x - box!.x)).toBeLessThan(1);
@@ -15,17 +15,17 @@ test('segments : la pastille se place sous l’option choisie', async ({ page })
 });
 
 test('infobulle : délai au survol, immédiate sur la voisine', async ({ page }) => {
-  const first = page.getByRole('button', { name: 'Copier le lien' });
-  const second = page.getByRole('button', { name: 'Envoyer par e-mail' });
+  const first = page.getByRole('button', { name: 'Copy link' });
+  const second = page.getByRole('button', { name: 'Send by email' });
   await first.hover();
   await expect(page.locator('.bubble')).toHaveCount(0);
-  await expect(page.locator('.bubble', { hasText: 'Copier le lien' })).toBeVisible();
+  await expect(page.locator('.bubble', { hasText: 'Copy link' })).toBeVisible();
   await second.hover();
-  await expect(page.locator('.bubble', { hasText: 'Envoyer par e-mail' })).toBeVisible({ timeout: 100 });
+  await expect(page.locator('.bubble', { hasText: 'Send by email' })).toBeVisible({ timeout: 100 });
 });
 
 test('barre latérale : le contenu voisin finit à sa place', async ({ page }) => {
-  await page.getByRole('button', { name: 'Réduire le menu' }).click();
+  await page.getByRole('button', { name: 'Collapse menu' }).click();
   const main = page.locator('.chanui-sidebar + *');
   await expect(main).toHaveCSS('transform', 'none');
   const aside = await page.locator('.chanui-sidebar').boundingBox();
@@ -42,7 +42,7 @@ test('palette : ouverte sans animation', async ({ page }) => {
 });
 
 test('toast : en partant, sa place se referme sans saut', async ({ page }) => {
-  await page.getByRole('button', { name: 'Succès' }).click();
+  await page.getByRole('button', { name: 'Success' }).click();
   await page.getByRole('button', { name: 'Info', exact: true }).click();
   const toasts = page.locator('.chanui-toast');
   await expect(toasts).toHaveCount(2);
@@ -52,7 +52,7 @@ test('toast : en partant, sa place se referme sans saut', async ({ page }) => {
   const steps: number[] = await page.evaluate(async () => {
     const [newest, older] = [...document.querySelectorAll<HTMLElement>('.chanui-toast')];
     const ys: number[] = [];
-    (newest.querySelector('button[aria-label="Fermer"]') as HTMLButtonElement).click();
+    (newest.querySelector('button[aria-label="Close"]') as HTMLButtonElement).click();
     const start = performance.now();
     while (performance.now() - start < 500) {
       ys.push(older.getBoundingClientRect().top);
@@ -67,7 +67,7 @@ test('toast : en partant, sa place se referme sans saut', async ({ page }) => {
 });
 
 test('pile de toasts : repliée puis déployée au survol, en pause pendant ce temps', async ({ page }) => {
-  for (const n of ['Succès', 'Info', 'Erreur avec action']) await page.getByRole('button', { name: n, exact: true }).click();
+  for (const n of ['Success', 'Info', 'Error with action']) await page.getByRole('button', { name: n, exact: true }).click();
   await page.mouse.move(5, 5);
   await page.waitForTimeout(400);
   const tops = () => page.locator('.chanui-toaster .item').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
@@ -83,7 +83,7 @@ test('pile de toasts : repliée puis déployée au survol, en pause pendant ce t
 });
 
 test('accordéon : la hauteur s’ouvre sans saut', async ({ page }) => {
-  const button = page.getByRole('button', { name: 'Peut-on revenir en arrière ?' });
+  const button = page.getByRole('button', { name: 'Can I roll back?' });
   await button.scrollIntoViewIfNeeded();
   const steps: number[] = await button.evaluate(async (el) => {
     const panel = document.getElementById(el.getAttribute('aria-controls')!)!;

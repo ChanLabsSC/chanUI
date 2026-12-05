@@ -2,6 +2,7 @@ node_modules/
 target/
 test-results/
 playwright-report/
-dist-gallery/
+dist-site/
+dist/
 crates/chanui/captures/toasts-*.png
 crates/chanui/captures/verif/

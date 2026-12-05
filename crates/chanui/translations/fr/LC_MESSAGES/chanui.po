@@ -1,0 +1,432 @@
+# French translation of ChanUI's built-in component text.
+# To use it in an app, copy this file to translations/fr/LC_MESSAGES/<your-crate-name>.po (or merge it into yours)
+# and see the README, "Translations".
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: fr\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgctxt "AudioPlayer"
+msgid "Mute"
+msgstr "Couper le son"
+
+msgctxt "AudioPlayer"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "AudioPlayer"
+msgid "Play"
+msgstr "Lire"
+
+msgctxt "AudioPlayer"
+msgid "Playback position"
+msgstr "Position de lecture"
+
+msgctxt "AudioPlayer"
+msgid "Unmute"
+msgstr "Remettre le son"
+
+msgctxt "Breadcrumb"
+msgid "Breadcrumb"
+msgstr "Fil d’Ariane"
+
+msgctxt "ChanCalendar"
+msgid "Apr"
+msgstr "avr."
+
+msgctxt "ChanCalendar"
+msgid "April"
+msgstr "avril"
+
+msgctxt "ChanCalendar"
+msgid "Aug"
+msgstr "août"
+
+msgctxt "ChanCalendar"
+msgid "August"
+msgstr "août"
+
+msgctxt "ChanCalendar"
+msgid "Dec"
+msgstr "déc."
+
+msgctxt "ChanCalendar"
+msgid "December"
+msgstr "décembre"
+
+msgctxt "ChanCalendar"
+msgid "Feb"
+msgstr "févr."
+
+msgctxt "ChanCalendar"
+msgid "February"
+msgstr "février"
+
+msgctxt "ChanCalendar"
+msgid "Friday"
+msgstr "vendredi"
+
+msgctxt "ChanCalendar"
+msgid "Jan"
+msgstr "janv."
+
+msgctxt "ChanCalendar"
+msgid "January"
+msgstr "janvier"
+
+msgctxt "ChanCalendar"
+msgid "Jul"
+msgstr "juil."
+
+msgctxt "ChanCalendar"
+msgid "July"
+msgstr "juillet"
+
+msgctxt "ChanCalendar"
+msgid "Jun"
+msgstr "juin"
+
+msgctxt "ChanCalendar"
+msgid "June"
+msgstr "juin"
+
+msgctxt "ChanCalendar"
+msgid "Mar"
+msgstr "mars"
+
+msgctxt "ChanCalendar"
+msgid "March"
+msgstr "mars"
+
+msgctxt "ChanCalendar"
+msgid "May"
+msgstr "mai"
+
+msgctxt "ChanCalendar"
+msgid "Monday"
+msgstr "lundi"
+
+msgctxt "ChanCalendar"
+msgid "Nov"
+msgstr "nov."
+
+msgctxt "ChanCalendar"
+msgid "November"
+msgstr "novembre"
+
+msgctxt "ChanCalendar"
+msgid "Oct"
+msgstr "oct."
+
+msgctxt "ChanCalendar"
+msgid "October"
+msgstr "octobre"
+
+msgctxt "ChanCalendar"
+msgid "Saturday"
+msgstr "samedi"
+
+msgctxt "ChanCalendar"
+msgid "Sep"
+msgstr "sept."
+
+msgctxt "ChanCalendar"
+msgid "September"
+msgstr "septembre"
+
+msgctxt "ChanCalendar"
+msgid "Sunday"
+msgstr "dimanche"
+
+msgctxt "ChanCalendar"
+msgid "Thursday"
+msgstr "jeudi"
+
+msgctxt "ChanCalendar"
+msgid "Tuesday"
+msgstr "mardi"
+
+msgctxt "ChanCalendar"
+msgid "Wednesday"
+msgstr "mercredi"
+
+msgctxt "ChanLog"
+msgid "Debug"
+msgstr "Détail"
+
+msgctxt "ChanLog"
+msgid "Error"
+msgstr "Erreur"
+
+msgctxt "ChanLog"
+msgid "Info"
+msgstr "Info"
+
+msgctxt "ChanLog"
+msgid "Warning"
+msgstr "Alerte"
+
+msgctxt "CommandPalette"
+msgid "Command palette"
+msgstr "Palette de commandes"
+
+msgctxt "CommandPalette"
+msgid "No results"
+msgstr "Aucun résultat"
+
+msgctxt "CommandPalette"
+msgid "Search everything…"
+msgstr "Rechercher partout…"
+
+msgctxt "CommandPalette"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "DatePicker"
+msgid "Fr"
+msgstr "V"
+
+msgctxt "DatePicker"
+msgid "Mo"
+msgstr "L"
+
+msgctxt "DatePicker"
+msgid "Next month"
+msgstr "Mois suivant"
+
+msgctxt "DatePicker"
+msgid "Pick a date"
+msgstr "Choisir une date"
+
+msgctxt "DatePicker"
+msgid "Pick a period"
+msgstr "Choisir une période"
+
+msgctxt "DatePicker"
+msgid "Pick the first day"
+msgstr "Choisis le premier jour"
+
+msgctxt "DatePicker"
+msgid "Pick the last day"
+msgstr "Choisis le dernier jour"
+
+msgctxt "DatePicker"
+msgid "Previous month"
+msgstr "Mois précédent"
+
+msgctxt "DatePicker"
+msgid "Sa"
+msgstr "S"
+
+msgctxt "DatePicker"
+msgid "Su"
+msgstr "D"
+
+msgctxt "DatePicker"
+msgid "Th"
+msgstr "J"
+
+msgctxt "DatePicker"
+msgid "Tu"
+msgstr "M"
+
+msgctxt "DatePicker"
+msgid "We"
+msgstr "M"
+
+msgctxt "DiffViewer"
+msgid "added"
+msgstr "ajoutée"
+
+msgctxt "DiffViewer"
+msgid "removed"
+msgstr "retirée"
+
+msgctxt "DiffViewer"
+msgid "{} lines added, {} removed"
+msgstr "{} lignes ajoutées, {} retirées"
+
+msgctxt "DropZone"
+msgid "Click or press Enter to choose files"
+msgstr "Clique ou appuie sur Entrée pour choisir des fichiers"
+
+msgctxt "DropZone"
+msgid "Failed"
+msgstr "Échec"
+
+msgctxt "DropZone"
+msgid "Remove {}"
+msgstr "Retirer {}"
+
+msgctxt "DropZone"
+msgid "Uploaded"
+msgstr "Envoyé"
+
+msgctxt "Gauge"
+msgid "Critical"
+msgstr "Critique"
+
+msgctxt "Gauge"
+msgid "Normal"
+msgstr "Normal"
+
+msgctxt "Gauge"
+msgid "Warning"
+msgstr "Attention"
+
+msgctxt "LogViewer"
+msgid "No lines for these levels"
+msgstr "Aucune ligne pour ces niveaux"
+
+msgctxt "Pagination"
+msgid "Next"
+msgstr "Suivant"
+
+msgctxt "Pagination"
+msgid "Page {}"
+msgstr "Page {}"
+
+msgctxt "Pagination"
+msgid "Pagination"
+msgstr "Pagination"
+
+msgctxt "Pagination"
+msgid "Previous"
+msgstr "Précédent"
+
+msgctxt "QrPairing"
+msgid "Code expired"
+msgstr "Code expiré"
+
+msgctxt "QrPairing"
+msgid "Expires in {}"
+msgstr "Expire dans {}"
+
+msgctxt "QrPairing"
+msgid "New code"
+msgstr "Nouveau code"
+
+msgctxt "QrPairing"
+msgid "Pairing code"
+msgstr "Code d’appairage"
+
+msgctxt "QrPairing"
+msgid "QR code to scan"
+msgstr "Code QR à scanner"
+
+msgctxt "Sidebar"
+msgid "Collapse menu"
+msgstr "Réduire le menu"
+
+msgctxt "Sidebar"
+msgid "Expand menu"
+msgstr "Agrandir le menu"
+
+msgctxt "Sidebar"
+msgid "Main navigation"
+msgstr "Navigation principale"
+
+msgctxt "SortableList"
+msgid "Space to grab, arrows to move, Space to drop, Escape to cancel."
+msgstr "Espace pour saisir, flèches pour déplacer, Espace pour poser, Échap pour annuler."
+
+msgctxt "SortableList"
+msgid "grabbed"
+msgstr "saisi"
+
+msgctxt "SortableList"
+msgid "position {} of {}"
+msgstr "position {} sur {}"
+
+msgctxt "Spinner"
+msgid "Loading"
+msgstr "Chargement"
+
+msgctxt "StatusPage"
+msgid "Access denied"
+msgstr "Accès refusé"
+
+msgctxt "StatusPage"
+msgid "No VPN connection"
+msgstr "Pas de connexion au VPN"
+
+msgctxt "StatusPage"
+msgid "Page not found"
+msgstr "Page introuvable"
+
+msgctxt "StatusPage"
+msgid "Session expired"
+msgstr "Session expirée"
+
+msgctxt "StatusPage"
+msgid "Something went wrong"
+msgstr "Quelque chose s’est mal passé"
+
+msgctxt "StatusPage"
+msgid "The server could not answer. Try again in a moment; if it keeps happening, tell the administrator."
+msgstr "Le serveur n’a pas pu répondre. Réessaie dans un instant ; si ça continue, préviens l’administrateur."
+
+msgctxt "StatusPage"
+msgid "This address leads nowhere. It may have changed, or the page was deleted."
+msgstr "Cette adresse ne mène nulle part. Elle a peut-être changé, ou la page a été supprimée."
+
+msgctxt "StatusPage"
+msgid "This service is only reachable from the private network. Connect to the VPN and try again."
+msgstr "Ce service n’est joignable que depuis le réseau privé. Connecte-toi au VPN puis réessaie."
+
+msgctxt "StatusPage"
+msgid "You were signed out after a while without activity. Sign in again to pick up where you left off."
+msgstr "Tu as été déconnecté après un moment d’inactivité. Reconnecte-toi pour reprendre là où tu en étais."
+
+msgctxt "StatusPage"
+msgid "Your account does not have access to this page. Ask an administrator for access."
+msgstr "Ton compte n’a pas les droits pour cette page. Demande l’accès à un administrateur."
+
+msgctxt "Stepper"
+msgid "Step {} of {}"
+msgstr "Étape {} sur {}"
+
+msgctxt "Stepper"
+msgid "done"
+msgstr "terminée"
+
+msgctxt "TagInput"
+msgid "Remove {}"
+msgstr "Retirer {}"
+
+msgctxt "TimeField"
+msgid "Hours"
+msgstr "Heures"
+
+msgctxt "TimeField"
+msgid "Minutes"
+msgstr "Minutes"
+
+msgctxt "Toast"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "TopBar"
+msgid "Apps"
+msgstr "Applications"
+
+msgctxt "TopBar"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "Tour"
+msgid "Done"
+msgstr "Terminer"
+
+msgctxt "Tour"
+msgid "Next"
+msgstr "Suivant"
+
+msgctxt "Tour"
+msgid "Previous"
+msgstr "Précédent"
+
+msgctxt "Tour"
+msgid "{} of {}"
+msgstr "{} sur {}"

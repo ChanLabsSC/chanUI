@@ -3,7 +3,7 @@
 @import '@fontsource/nunito/600.css';
 @import '@fontsource/nunito/700.css';
 @import '@fontsource/jetbrains-mono/400.css';
-@import '../tokens.css';
+@import './tokens.css';
 
 :root {
   /* Anneau de focus : un anneau de fond puis un anneau d'accent (tailles dans les tokens). */

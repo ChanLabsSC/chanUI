@@ -1,4 +1,4 @@
-export { t, setMessages, type Messages } from './i18n';
+export { t, setMessages, en, fr, type Messages } from './i18n';
 export { enter, exit, duration, easing } from './motion';
 export { toast, updateToast, dismiss, toasts, type Tone, type ToastInput } from './toasts.svelte';
 

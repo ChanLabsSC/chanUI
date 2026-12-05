@@ -24,17 +24,17 @@ export component StatusPage {
     property <color> pill-fg: root.kind == StatusKind.error ? ChanTheme.error-text : root.kind == StatusKind.no-vpn ? ChanTheme.info-text
         : root.kind == StatusKind.not-found ? ChanTheme.text-muted : ChanTheme.warning-text;
     property <string> shown-title: root.title != "" ? root.title
-        : root.kind == StatusKind.not-found ? @tr("Page introuvable")
-        : root.kind == StatusKind.error ? @tr("Quelque chose s’est mal passé")
-        : root.kind == StatusKind.expired ? @tr("Session expirée")
-        : root.kind == StatusKind.forbidden ? @tr("Accès refusé")
-        : @tr("Pas de connexion au VPN");
+        : root.kind == StatusKind.not-found ? @tr("Page not found")
+        : root.kind == StatusKind.error ? @tr("Something went wrong")
+        : root.kind == StatusKind.expired ? @tr("Session expired")
+        : root.kind == StatusKind.forbidden ? @tr("Access denied")
+        : @tr("No VPN connection");
     property <string> shown-text: root.description != "" ? root.description
-        : root.kind == StatusKind.not-found ? @tr("Cette adresse ne mène nulle part. Elle a peut-être changé, ou la page a été supprimée.")
-        : root.kind == StatusKind.error ? @tr("Le serveur n’a pas pu répondre. Réessaie dans un instant ; si ça continue, préviens l’administrateur.")
-        : root.kind == StatusKind.expired ? @tr("Tu as été déconnecté après un moment d’inactivité. Reconnecte-toi pour reprendre là où tu en étais.")
-        : root.kind == StatusKind.forbidden ? @tr("Ton compte n’a pas les droits pour cette page. Demande l’accès à un administrateur.")
-        : @tr("Ce service n’est joignable que depuis le réseau privé. Connecte-toi au VPN puis réessaie.");
+        : root.kind == StatusKind.not-found ? @tr("This address leads nowhere. It may have changed, or the page was deleted.")
+        : root.kind == StatusKind.error ? @tr("The server could not answer. Try again in a moment; if it keeps happening, tell the administrator.")
+        : root.kind == StatusKind.expired ? @tr("You were signed out after a while without activity. Sign in again to pick up where you left off.")
+        : root.kind == StatusKind.forbidden ? @tr("Your account does not have access to this page. Ask an administrator for access.")
+        : @tr("This service is only reachable from the private network. Connect to the VPN and try again.");
     accessible-role: groupbox;
     accessible-label: root.shown-title;
     accessible-description: root.shown-text;
@@ -602,7 +602,7 @@ export component Tour {
                 padding-left: 20px;
                 padding-right: 20px;
                 spacing: 4px;
-                Text { text: @tr("{} sur {}", root.index + 1, root.steps.length); color: ChanTheme.accent-text; font-size: ChanType.small-size; font-weight: ChanType.title3-weight; }
+                Text { text: @tr("{} of {}", root.index + 1, root.steps.length); color: ChanTheme.accent-text; font-size: ChanType.small-size; font-weight: ChanType.title3-weight; }
                 Text { text: root.step.title; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; wrap: word-wrap; accessible-role: none; }
                 Text { text: root.step.text; color: ChanTheme.text-muted; font-size: ChanType.label-size; wrap: word-wrap; accessible-role: none; }
                 HorizontalLayout {
@@ -622,9 +622,9 @@ export component Tour {
                             }
                         }
                     }
-                    if root.index > 0: TourButton { text: @tr("Précédent"); primary: false; clicked => { root.index -= 1; } }
+                    if root.index > 0: TourButton { text: @tr("Previous"); primary: false; clicked => { root.index -= 1; } }
                     TourButton {
-                        text: root.last ? @tr("Terminer") : @tr("Suivant");
+                        text: root.last ? @tr("Done") : @tr("Next");
                         clicked => { if root.last { root.finish(); } else { root.index += 1; } }
                     }
                 }
@@ -681,7 +681,7 @@ export component QrPairing {
                 border-color: ChanTheme.border;
                 background: #FFFFFF;
                 accessible-role: image;
-                accessible-label: @tr("Code QR à scanner");
+                accessible-label: @tr("QR code to scan");
                 Path {
                     x: 8px;
                     y: 8px;
@@ -698,7 +698,7 @@ export component QrPairing {
                 if root.expired: VerticalLayout {
                     alignment: center;
                     spacing: 12px;
-                    Text { text: @tr("Code expiré"); horizontal-alignment: center; color: #2A2622; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; }
+                    Text { text: @tr("Code expired"); horizontal-alignment: center; color: #2A2622; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; }
                     HorizontalLayout {
                         alignment: center;
                         Rectangle {
@@ -707,14 +707,14 @@ export component QrPairing {
                             border-radius: self.height / 2;
                             background: renew-area.has-hover ? ChanTheme.accent-hover : ChanTheme.accent;
                             accessible-role: button;
-                            accessible-label: @tr("Nouveau code");
+                            accessible-label: @tr("New code");
                             accessible-action-default => { root.renew(); }
                             renew-row := HorizontalLayout {
                                 padding-left: 18px;
                                 padding-right: 18px;
                                 spacing: 8px;
                                 Icon { y: (parent.height - self.height) / 2; source: ChanIcons.refresh-cw; size: ChanSize.icon-s; color: ChanTheme.on-accent; }
-                                Text { text: @tr("Nouveau code"); vertical-alignment: center; color: ChanTheme.on-accent; font-size: ChanType.label-size; font-weight: ChanType.title3-weight; accessible-role: none; }
+                                Text { text: @tr("New code"); vertical-alignment: center; color: ChanTheme.on-accent; font-size: ChanType.label-size; font-weight: ChanType.title3-weight; accessible-role: none; }
                             }
                             renew-area := TouchArea { mouse-cursor: pointer; clicked => { root.renew(); } }
                         }
@@ -722,10 +722,10 @@ export component QrPairing {
                 }
             }
         }
-        Text { text: @tr("Code d’appairage"); horizontal-alignment: center; color: ChanTheme.text-muted; font-size: ChanType.small-size; }
+        Text { text: @tr("Pairing code"); horizontal-alignment: center; color: ChanTheme.text-muted; font-size: ChanType.small-size; }
         Text { text: root.code; horizontal-alignment: center; color: ChanTheme.text; font-family: ChanType.mono-family; font-size: 26px; font-weight: 700; letter-spacing: 4px; }
         Text {
-            text: root.expired ? @tr("Code expiré") : @tr("Expire dans {}", root.clock(root.remaining));
+            text: root.expired ? @tr("Code expired") : @tr("Expires in {}", root.clock(root.remaining));
             horizontal-alignment: center;
             color: root.expired ? ChanTheme.warning-text : ChanTheme.text-muted;
             font-size: ChanType.small-size;

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 export const OUTPUTS = {
-  css: 'packages/chanui-web/src/tokens.css',
+  css: 'packages/chanui-web/src/lib/tokens.css',
   slint: 'crates/chanui/ui/tokens.slint',
 };
 const HEADER = 'Généré par tokens/generate.mjs depuis tokens/tokens.json. Ne pas modifier à la main.';

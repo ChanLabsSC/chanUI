@@ -1,5 +1,7 @@
-/** Textes internes des composants. Les textes métier sont passés par l'app. */
-export const fr = {
+import type { Messages } from './index';
+
+/** French translation of the built-in component text: `setMessages(fr)`. */
+export const fr: Messages = {
   close: 'Fermer',
   loading: 'Chargement',
   notifications: 'Notifications',
@@ -43,6 +45,8 @@ export const fr = {
   diffRemoved: 'retirée',
   diffSummary: '{added} lignes ajoutées, {removed} retirées',
   locale: 'fr-FR',
+  sizeUnits: 'o,Ko,Mo,Go',
+  percent: '{n} %',
   pickDay: 'Choisir une date',
   pickRange: 'Choisir une période',
   pickRangeStart: 'Choisis le premier jour',

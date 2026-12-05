@@ -1,8 +1,9 @@
 [package]
-name = "chanui-exemple"
+name = "chanui-example"
 version = "0.1.0"
 edition = "2024"
-description = "Mini-app qui utilise ChanUI comme le ferait une vraie app (vérifie le branchement)"
+description = "Small app that uses ChanUI the way a real app would (checks the wiring)"
+license = "MIT"
 publish = false
 
 [dependencies]

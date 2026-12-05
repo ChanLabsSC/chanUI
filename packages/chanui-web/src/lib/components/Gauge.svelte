@@ -19,7 +19,7 @@
 </script>
 
 <div class="chanui-gauge {level}" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
-  aria-valuetext="{pct} %, {levelText}">
+  aria-valuetext="{t('percent', { n: pct })}, {levelText}">
   <svg viewBox="0 0 100 100" aria-hidden="true">
     <circle cx="50" cy="50" r="42" class="track" stroke-dasharray="{ARC} 999" />
     <circle cx="50" cy="50" r="42" class="fill" stroke-dasharray="{(ARC * pct) / 100} 999" />

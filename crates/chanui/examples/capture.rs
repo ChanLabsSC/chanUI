@@ -22,6 +22,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     slint::platform::set_platform(Box::new(CapturePlatform(window.clone())))?;
 
     let galerie = Galerie::new()?;
+    // The gallery demo text is French: show the components in French too.
+    slint::select_bundled_translation("fr").expect("French translation is bundled");
     window.set_size(PhysicalSize::new(width, height));
     galerie.show()?;
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures");

@@ -53,15 +53,15 @@ export global ChanCalendar {
         return { year: y, month: m, day: Math.min(d.day, self.days-in-month(y, m)) };
     }
     public pure function month-name(m: int) -> string {
-        return [@tr("janvier"), @tr("février"), @tr("mars"), @tr("avril"), @tr("mai"), @tr("juin"), @tr("juillet"), @tr("août"),
-            @tr("septembre"), @tr("octobre"), @tr("novembre"), @tr("décembre")][m - 1];
+        return [@tr("January"), @tr("February"), @tr("March"), @tr("April"), @tr("May"), @tr("June"), @tr("July"), @tr("August"),
+            @tr("September"), @tr("October"), @tr("November"), @tr("December")][m - 1];
     }
     public pure function month-short(m: int) -> string {
-        return [@tr("janv."), @tr("févr."), @tr("mars"), @tr("avr."), @tr("mai"), @tr("juin"), @tr("juil."), @tr("août"),
-            @tr("sept."), @tr("oct."), @tr("nov."), @tr("déc.")][m - 1];
+        return [@tr("Jan"), @tr("Feb"), @tr("Mar"), @tr("Apr"), @tr("May"), @tr("Jun"), @tr("Jul"), @tr("Aug"),
+            @tr("Sep"), @tr("Oct"), @tr("Nov"), @tr("Dec")][m - 1];
     }
     public pure function weekday-name(w: int) -> string {
-        return [@tr("lundi"), @tr("mardi"), @tr("mercredi"), @tr("jeudi"), @tr("vendredi"), @tr("samedi"), @tr("dimanche")][w];
+        return [@tr("Monday"), @tr("Tuesday"), @tr("Wednesday"), @tr("Thursday"), @tr("Friday"), @tr("Saturday"), @tr("Sunday")][w];
     }
     /** « 20 nov. 2026 » */
     public pure function short(d: ChanDate) -> string {
@@ -183,7 +183,7 @@ export component DatePicker {
             Text {
                 x: 14px;
                 width: parent.width - 54px;
-                text: root.shown-text != "" ? root.shown-text : root.range ? @tr("Choisir une période") : @tr("Choisir une date");
+                text: root.shown-text != "" ? root.shown-text : root.range ? @tr("Pick a period") : @tr("Pick a date");
                 color: root.shown-text != "" ? ChanTheme.text : ChanTheme.text-muted;
                 font-size: ChanType.body-size;
                 vertical-alignment: center;
@@ -242,7 +242,7 @@ export component DatePicker {
                         HorizontalLayout {
                             NavButton {
                                 icon: ChanIcons.chevron-left;
-                                label: @tr("Mois précédent");
+                                label: @tr("Previous month");
                                 clicked => { root.cursor = ChanCalendar.add-months(root.cursor, -1); }
                             }
                             Text {
@@ -255,13 +255,13 @@ export component DatePicker {
                             }
                             NavButton {
                                 icon: ChanIcons.chevron-right;
-                                label: @tr("Mois suivant");
+                                label: @tr("Next month");
                                 clicked => { root.cursor = ChanCalendar.add-months(root.cursor, 1); }
                             }
                         }
                         HorizontalLayout {
                             height: 32px;
-                            for w in [@tr("L"), @tr("M"), @tr("M"), @tr("J"), @tr("V"), @tr("S"), @tr("D")]: Text {
+                            for w in [@tr("Mo"), @tr("Tu"), @tr("We"), @tr("Th"), @tr("Fr"), @tr("Sa"), @tr("Su")]: Text {
                                 width: root.cell;
                                 text: w;
                                 horizontal-alignment: center;
@@ -341,7 +341,7 @@ export component DatePicker {
                             }
                         }
                         if root.range: Text {
-                            text: root.pending ? @tr("Choisis le dernier jour") : @tr("Choisis le premier jour");
+                            text: root.pending ? @tr("Pick the last day") : @tr("Pick the first day");
                             horizontal-alignment: center;
                             color: ChanTheme.text-muted;
                             font-size: ChanType.small-size;
@@ -440,7 +440,7 @@ export component TimeField {
                 VerticalLayout {
                     alignment: center;
                     h := TimePart {
-                        label: @tr("Heures");
+                        label: @tr("Hours");
                         max: 23;
                         value <=> root.hours;
                         filled => { m.focus(); }
@@ -480,7 +480,7 @@ export component Stepper {
             property <bool> now: i == root.current;
             height: col.preferred-height;
             accessible-role: list-item;
-            accessible-label: @tr("Étape {} sur {}", i + 1, root.steps.length) + (self.done ? ", " + @tr("terminée") : "") + " : " + step.label;
+            accessible-label: @tr("Step {} of {}", i + 1, root.steps.length) + (self.done ? ", " + @tr("done") : "") + ": " + step.label;
             accessible-item-selected: self.now;
             // Trait vers l'étape suivante, plein quand celle-ci est terminée.
             if i < root.steps.length - 1: Rectangle {
@@ -764,7 +764,7 @@ export component TagInput {
                                     border-radius: 14px;
                                     background: x-area.has-hover ? ChanTheme.surface : transparent;
                                     accessible-role: button;
-                                    accessible-label: @tr("Retirer {}", tag);
+                                    accessible-label: @tr("Remove {}", tag);
                                     accessible-action-default => { root.removed(i); }
                                     Icon { source: ChanIcons.x; size: 14px; color: ChanTheme.accent-text; }
                                     x-area := TouchArea { mouse-cursor: pointer; clicked => { root.removed(i); input.focus(); } }
@@ -842,7 +842,7 @@ export component SortableList {
     }
     accessible-role: list;
     accessible-label: root.label;
-    accessible-description: @tr("Espace pour saisir, flèches pour déplacer, Espace pour poser, Échap pour annuler.");
+    accessible-description: @tr("Space to grab, arrows to move, Space to drop, Escape to cancel.");
     height: root.items.length * root.pitch - 8px;
     forward-focus: fs;
     // Un seul FocusScope pour toute la liste : le focus survit aux changements d'ordre.
@@ -873,7 +873,7 @@ export component SortableList {
         drop-shadow-color: ChanTheme.shadow-popover-color;
         accessible-role: list-item;
         accessible-label: item;
-        accessible-description: @tr("position {} sur {}", i + 1, root.items.length) + (self.lifted ? ", " + @tr("saisi") : "");
+        accessible-description: @tr("position {} of {}", i + 1, root.items.length) + (self.lifted ? ", " + @tr("grabbed") : "");
         accessible-item-selected: root.current == i;
         HorizontalLayout {
             padding: 6px;

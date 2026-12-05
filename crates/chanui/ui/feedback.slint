@@ -252,7 +252,7 @@ export component Toast {
             }
             close-button := IconButton {
                 icon: ChanIcons.x;
-                label: @tr("Fermer");
+                label: @tr("Close");
                 // Derrière, hors du parcours clavier : seul le toast de devant se ferme tant que la pile est repliée.
                 enabled: !root.behind && !root.ghost;
                 clicked => { root.close(); }

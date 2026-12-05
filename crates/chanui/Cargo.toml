@@ -2,20 +2,27 @@
 name = "chanui"
 version = "0.1.0"
 edition = "2024"
-description = "ChanUI pour les apps natives (Slint), thème Douceur"
-license = "GPL-3.0-only"
-# Donne aux apps qui dépendent de ChanUI le chemin de ses fichiers .slint (variable DEP_CHANUI_UI dans leur build.rs).
+description = "ChanUI for native Rust apps: Slint widgets that share one design system with the Svelte 5 kit"
+license = "MIT"
+repository = "https://github.com/FIREXDF/chanui"
+homepage = "https://github.com/FIREXDF/chanui"
+readme = "../../README.md"
+keywords = ["slint", "ui", "gui", "design-system", "components"]
+categories = ["gui"]
+# Shipped: the components (ui/), the French translation, and what build.rs needs. Not the gallery captures.
+include = ["src/**", "ui/**", "translations/**", "examples/**", "build.rs", "Cargo.toml", "LICENSE"]
+# Gives apps that depend on ChanUI the path of its .slint files (DEP_CHANUI_UI in their build.rs).
 links = "chanui"
 
 [dependencies]
-# Skia : texte net et régulier sur Windows (FemtoVG décalait certaines lettres). Le moteur logiciel sert aux captures.
+# Skia: crisp, even text on Windows (FemtoVG shifted some letters). The software renderer is used for captures.
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "accessibility", "backend-winit", "renderer-skia", "renderer-software"] }
 
 [build-dependencies]
 slint-build = "1.19"
 
 [dev-dependencies]
-# Encodeur QR pour la galerie seulement : les apps fournissent leur propre matrice.
+# QR encoder for the gallery only: apps provide their own matrix.
 qrcode = { version = "0.14", default-features = false }
 i-slint-backend-testing = { version = "1.19", features = ["renderer-software"] }
 image = { version = "0.25", default-features = false, features = ["png"] }

@@ -1,12 +1,14 @@
 {
   "name": "chanui-monorepo",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "tokens": "node tokens/generate.mjs",
     "tokens:check": "node tokens/generate.mjs --check",
     "test": "node --test tokens/*.test.mjs",
     "galerie": "pnpm --dir packages/chanui-web dev",
+    "site": "pnpm --dir packages/chanui-web build",
     "test:web": "pnpm --dir packages/chanui-web exec vitest run && pnpm --dir packages/chanui-web exec playwright test",
     "check:web": "pnpm --dir packages/chanui-web check",
     "assets": "node scripts/sync-assets.mjs",

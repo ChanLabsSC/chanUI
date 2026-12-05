@@ -19,7 +19,6 @@
 
   let { onclose, labelledby, label, describedby, position = 'center', width = '440px', instant = false, children }: Props = $props();
   let dialog: HTMLDialogElement;
-  let closing = $state(false);
   const previous = document.activeElement as HTMLElement | null;
 
   onMount(() => {
@@ -28,12 +27,12 @@
   });
 </script>
 
-<dialog bind:this={dialog} class="chanui-dialog {position}" class:closing class:instant aria-labelledby={labelledby} aria-label={label}
+<dialog bind:this={dialog} class="chanui-dialog {position}" class:instant aria-labelledby={labelledby} aria-label={label}
   aria-describedby={describedby} style:--width={width}
   oncancel={(e) => { e.preventDefault(); onclose(); }}
   onclick={(e) => e.target === dialog && onclose()}>
   <div class="panel" in:enter|global={{ y: 8, scale: 0.96, speed: 'slow', instant }} out:exit|global={{ y: 8, scale: 0.96, speed: 'base', instant }}
-    onoutrostart={() => (closing = true)}>
+    onoutrostart={() => dialog.classList.add('closing')}>
     {@render children()}
   </div>
 </dialog>
@@ -58,7 +57,8 @@
     background: var(--chanui-shadow-overlay);
     animation: chanui-backdrop-in var(--chanui-motion-duration-slow) var(--chanui-motion-easing-enter);
   }
-  .closing::backdrop {
+  /* Classe posée à la main : pendant la sortie, Svelte 5 ne met plus à jour le bloc, un class:closing ne s'appliquerait jamais. */
+  .chanui-dialog:global(.closing)::backdrop {
     opacity: 0;
     animation: chanui-backdrop-out var(--chanui-motion-duration-base) var(--chanui-motion-easing-exit);
   }
@@ -69,7 +69,7 @@
     from { opacity: 1; }
     to { opacity: 0; }
   }
-  .instant::backdrop, .instant.closing::backdrop {
+  .instant::backdrop, .instant:global(.closing)::backdrop {
     animation: none;
   }
   .panel {
