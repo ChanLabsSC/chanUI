@@ -17,7 +17,7 @@ Both are generated from one file, [`tokens/tokens.json`](tokens/tokens.json), so
 - Fully self-hosted: fonts and icons ship with the kit, nothing comes from a CDN.
 - English by default, French included, ready for other languages.
 
-**[Website and live gallery](https://firexdf.github.io/chanui/)**
+**[Website and live gallery](https://chanlabssc.github.io/chanUI/)**
 
 ## Web (Svelte 5)
 
