@@ -1,5 +1,5 @@
 {
-  "name": "chanui",
+  "name": "@chanlabs/chanui",
   "version": "0.1.0",
   "type": "module",
   "description": "ChanUI for the web: Svelte 5 components that share one design system with the native Rust (Slint) kit",

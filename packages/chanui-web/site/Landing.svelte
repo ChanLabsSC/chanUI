@@ -58,10 +58,10 @@
   let platform = $state('web');
   const install = {
     web: {
-      cmd: 'npm install chanui',
+      cmd: 'npm install @chanlabs/chanui',
       code: `<script>
-  import 'chanui/style.css';
-  import { Button, TextField, Toaster, toast } from 'chanui';
+  import '@chanlabs/chanui/style.css';
+  import { Button, TextField, Toaster, toast } from '@chanlabs/chanui';
   let name = $state('');
 <\/script>
 
@@ -154,8 +154,8 @@ app.run()`,
       <a class="link-btn" href="./gallery/">Browse components</a>
     </div>
     <div class="install">
-      <code>npm install chanui</code>
-      <Button variant="ghost" size="s" icon={Copy} label="Copy npm install chanui" onclick={() => copy('npm install chanui')} />
+      <code>npm install @chanlabs/chanui</code>
+      <Button variant="ghost" size="s" icon={Copy} label="Copy npm install @chanlabs/chanui" onclick={() => copy('npm install @chanlabs/chanui')} />
       <span class="sep" aria-hidden="true"></span>
       <code>cargo add chanui</code>
       <Button variant="ghost" size="s" icon={Copy} label="Copy cargo add chanui" onclick={() => copy('cargo add chanui')} />

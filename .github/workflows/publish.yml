@@ -34,4 +34,4 @@ jobs:
       - working-directory: packages/chanui-web
         run: |
           pnpm pack
-          npm publish chanui-*.tgz --access public
+          npm publish chanlabs-chanui-*.tgz --access public
