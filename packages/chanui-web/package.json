@@ -6,10 +6,10 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FIREXDF/chanui.git",
+    "url": "git+https://github.com/ChanLabsSC/chanUI.git",
     "directory": "packages/chanui-web"
   },
-  "homepage": "https://github.com/FIREXDF/chanui#readme",
+  "homepage": "https://git.shtrdchs.fr/ChanLabs/chanUI",
   "keywords": [
     "svelte",
     "svelte5",

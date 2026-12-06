@@ -87,7 +87,7 @@ export component App inherits Window {
 }`,
     },
     cpp: {
-      cmd: 'git submodule add https://github.com/FIREXDF/chanui third_party/chanui',
+      cmd: 'git submodule add https://git.shtrdchs.fr/ChanLabs/chanUI third_party/chanui',
       code: `# CMakeLists.txt
 find_package(Slint 1.19 REQUIRED)
 add_executable(my_app main.cpp)

@@ -68,7 +68,7 @@ For another language, pass an object with the same keys as `en` (see [`src/lib/i
 
 ## Native (Slint)
 
-The native kit is a folder of `.slint` files ([`crates/chanui/ui`](crates/chanui/ui)), with its fonts and icons. Your app imports it as the `@chanui` library. Rust gets it from the crate. The other languages point to the folder; the examples below assume this repository is a git submodule: `git submodule add https://github.com/FIREXDF/chanui third_party/chanui`. Slint must be **1.19** or later in the 1.x line.
+The native kit is a folder of `.slint` files ([`crates/chanui/ui`](crates/chanui/ui)), with its fonts and icons. Your app imports it as the `@chanui` library. Rust gets it from the crate. The other languages point to the folder; the examples below assume this repository is a git submodule: `git submodule add https://git.shtrdchs.fr/ChanLabs/chanUI third_party/chanui`. Slint must be **1.19** or later in the 1.x line.
 
 ### Rust
 

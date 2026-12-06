@@ -1,0 +1,37 @@
+# Publishes the web package to npm when a version tag (v0.1.1, ...) reaches the GitHub mirror.
+# Auth: npm trusted publishing (OIDC), no token. Set it up once on npmjs.com for this workflow.
+name: Publish npm
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest
+      - run: pnpm install --frozen-lockfile
+      - name: Tag matches package version
+        working-directory: packages/chanui-web
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: pnpm --dir packages/chanui-web test
+      # pnpm pack swaps in publishConfig.exports (dist/); npm publish then uploads with OIDC.
+      - working-directory: packages/chanui-web
+        run: |
+          pnpm pack
+          npm publish chanui-*.tgz --access public

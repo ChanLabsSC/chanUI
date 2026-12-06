@@ -1,2 +1,2 @@
-// Public repository (GitHub mirror of the Forgejo repo). Change here only.
-export const REPO_URL = 'https://github.com/FIREXDF/chanui';
+// Main repository (Forgejo; GitHub is a mirror). Change here only.
+export const REPO_URL = 'https://git.shtrdchs.fr/ChanLabs/chanUI';
