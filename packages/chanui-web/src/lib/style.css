@@ -118,3 +118,50 @@ textarea.chanui-control {
   padding: 12px 14px;
   resize: vertical;
 }
+
+/* ---------- Media tracks (shared by AudioPlayer and NowPlayingBar) ---------- */
+/* Piste : partie lue en accent, le reste en fond actif ; zone de prise de 24 px pour une piste de 6 px. */
+.chanui-range {
+  appearance: none;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.chanui-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--chanui-radius-pill);
+  background: linear-gradient(to right, var(--chanui-color-accent) var(--pct), var(--chanui-color-active) var(--pct));
+}
+.chanui-range::-moz-range-track {
+  height: 6px;
+  border-radius: var(--chanui-radius-pill);
+  background: linear-gradient(to right, var(--chanui-color-accent) var(--pct), var(--chanui-color-active) var(--pct));
+}
+.chanui-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -5px;
+  border: 3px solid var(--chanui-color-surface);
+  border-radius: 50%;
+  background: var(--chanui-color-accent);
+  box-shadow: var(--chanui-shadow-card);
+}
+.chanui-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 3px solid var(--chanui-color-surface);
+  border-radius: 50%;
+  background: var(--chanui-color-accent);
+}
+.chanui-range:focus-visible {
+  outline: none;
+}
+.chanui-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--chanui-focus-ring);
+}
+.chanui-range:focus-visible::-moz-range-thumb {
+  box-shadow: var(--chanui-focus-ring);
+}

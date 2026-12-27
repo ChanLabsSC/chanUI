@@ -7,6 +7,8 @@ async function open(page: Page, theme: 'light' | 'dark') {
   await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
   await page.goto('/gallery/');
   await page.evaluate(() => document.fonts.ready);
+  // Lazy covers further down the page: load them all before looking.
+  await page.evaluate(() => Promise.all([...document.images].map((i) => ((i.loading = 'eager'), i.decode()))));
 }
 
 for (const theme of ['light', 'dark'] as const) {

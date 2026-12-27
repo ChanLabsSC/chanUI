@@ -2,6 +2,7 @@
   import type { Component } from 'svelte';
   import { Search } from '@lucide/svelte';
   import { t } from '../i18n';
+  import { normalize } from '../text';
   import Dialog from './Dialog.svelte';
 
   export type Command = { id: string; label: string; onselect: () => void; icon?: Component<any>; hint?: string };
@@ -19,7 +20,6 @@
   let query = $state('');
   let active = $state(0);
 
-  const normalize = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
   const filtered = $derived(
     groups
       .map((g) => ({ ...g, items: g.items.filter((c) => normalize(c.label).includes(normalize(query))) }))

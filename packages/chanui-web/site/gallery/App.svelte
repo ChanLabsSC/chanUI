@@ -1,12 +1,14 @@
 <script lang="ts">
-  import { Bell, Copy, FileText, FolderGit2, Image, Layers, Link, Mail, MessageSquare, MoreHorizontal, Music, Pencil, Plus, Rocket, ScrollText, Search, Settings, Trash2, Users, X } from '@lucide/svelte';
+  import { Bell, Copy, FileText, FolderGit2, Image, Layers, Link, Mail, MessageSquare, MoreHorizontal, Music, Pencil, Play, Plus, Rocket, ScrollText, Search, Settings, Trash2, Users, X } from '@lucide/svelte';
   import {
     Alert, Avatar, AvatarGroup, Badge, Breadcrumb, Button, Card, Checkbox, CommandPalette, EmptyState, List, Menu, Modal,
-    Pagination, ProgressBar, Radio, Segmented, Select, Sidebar, Skeleton, Switch, Table, Tabs, TextArea, TextField, Toaster,
+    Pagination, ProgressBar, Radio, Segmented, Select, Skeleton, Switch, Table, Tabs, TextArea, TextField, Toaster,
     Tooltip, TopBar, toast, updateToast, Accordion, AudioPlayer, ChatBubble, DropZone, type Upload,
     DiffViewer, FileTree, Gauge, LogViewer, StatCard, type LogEntry,
     DatePicker, TimeField, Stepper, Slider, TagInput, SortableList,
     StatusPage, WelcomeScreen, ContextMenu, BottomTabs, BottomSheet, Tour, QrPairing, type StatusKind,
+    MediaCard, Combobox, FilterChips, VirtualList, AppShell, Form, ConfirmDialog, confirm, SettingGroup, SettingRow,
+    NowPlayingBar, Lyrics, Lightbox, parseLrc, accentFromImage, applyAccent, startSpatialNavigation,
   } from '../../src/lib';
   import qrcode from 'qrcode-generator';
   import { Bell as BellIcon, Home, LayoutGrid, User } from '@lucide/svelte';
@@ -132,6 +134,72 @@
     { id: 'photos', label: 'Photos' },
   ]);
 
+  // Covers drawn on the spot: no external picture needed.
+  function cover(hue: number, shape: number, w = 300, h = 300) {
+    const c = `hsl(${hue} 65% 45%)`;
+    const d = `hsl(${hue} 60% 78%)`;
+    const art = [
+      `<circle cx="${w * 0.65}" cy="${h * 0.6}" r="${w * 0.38}" fill="${d}"/>`,
+      `<path d="M0 ${h} L${w * 0.55} ${h * 0.25} L${w} ${h} Z" fill="${d}"/>`,
+      `<rect x="${w * 0.2}" y="${h * 0.2}" width="${w * 0.6}" height="${h * 0.35}" fill="${d}"/>`,
+    ][shape % 3];
+    return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="${c}"/>${art}</svg>`)}`;
+  }
+  const albums = [
+    { id: 'a1', title: 'Harbour Lights', subtitle: 'The Lanterns', cover: cover(205, 0) },
+    { id: 'a2', title: 'Paper Planes at Dusk', subtitle: 'Mira Sol', cover: cover(340, 1) },
+    { id: 'a3', title: 'Slow Garden', subtitle: 'Owen Hart Trio', cover: cover(130, 2) },
+    { id: 'a4', title: 'Copper Sky', subtitle: 'The Lanterns', cover: cover(28, 1) },
+  ];
+  const library = Array.from({ length: 5000 }, (_, i) => ({ id: i, title: `Track ${i + 1}`, subtitle: albums[i % 4].subtitle, cover: albums[i % 4].cover }));
+  let genres = $state(['jazz']);
+  let artist = $state('');
+  let platforms = $state(['snes']);
+  let profile = $state({ name: 'Sam', email: 'sam@example.com', region: 'eu' });
+  let alerts = $state(true);
+  let language = $state('en');
+  let confirmResult = $state('');
+  async function askReset() {
+    const ok = await confirm({ title: 'Erase the library?', description: 'Every playlist is deleted. This cannot be undone.', confirmLabel: 'Erase', danger: true, requiredText: 'library' });
+    confirmResult = ok ? 'Confirmed' : 'Cancelled';
+  }
+
+  let track = $state(0);
+  let playing = $state(false);
+  let position = $state(14);
+  let shuffle = $state(false);
+  let repeat = $state<'off' | 'all' | 'one'>('off');
+  let favourite = $state(true);
+  let level = $state(0.7);
+  let lyricsOpen = $state(true);
+  let coverAccent = $state(false);
+  const playTrack = (i: number) => { track = (i + albums.length) % albums.length; position = 0; };
+  $effect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => (position < 60 ? position++ : playTrack(track + 1)), 1000);
+    return () => clearInterval(timer);
+  });
+  $effect(() => {
+    if (!coverAccent) return applyAccent(null);
+    let live = true;
+    accentFromImage(albums[track].cover).then((color) => live && applyAccent(color));
+    return () => (live = false);
+  });
+  const lyrics = parseLrc(`[00:04]Boats come home when the evening turns
+[00:09]One by one the windows burn
+[00:14]Count the lights along the quay
+[00:19]Every one was left for me
+[00:25]
+[00:28]Tide goes out and the ropes go slack
+[00:33]Someone always whistles back
+[00:38]Count the lights along the quay`);
+  let boxOpen = $state(false);
+  let boxIndex = $state(0);
+  const pictures = [0, 1, 2].map((i) => ({ src: cover([205, 28, 130][i], i, 1200, 800), alt: `Sample picture ${i + 1}`, caption: ['Harbour', 'Hills', 'Window'][i] }));
+
+  let remote = $state(false);
+  $effect(() => (remote ? startSpatialNavigation() : undefined));
+
   let statusKind = $state<StatusKind>('not-found');
   let mobileTab = $state('home');
   let sheetOpen = $state(false);
@@ -158,6 +226,7 @@
 </script>
 
 <Toaster />
+<ConfirmDialog />
 <CommandPalette bind:open={paletteOpen} groups={[
   { label: 'Actions', items: [
     { id: 'new', label: 'New deployment', hint: 'Deploy', icon: Plus, onselect: () => (lastAction = 'New deployment') },
@@ -297,31 +366,31 @@
     </EmptyState>
   </Section>
 
-  <Section title="Navigation" note="Same top bar in every app. The sidebar collapses from 264 to 76 px.">
+  <Section title="Navigation" note="App shell: top bar and sidebar, which collapses from 264 to 76 px and becomes bottom tabs on narrow screens.">
     <div class="shell">
-      <Sidebar bind:collapsed bind:current heading="Sections" items={[
+      <AppShell as="div" height="100%" bind:collapsed bind:current heading="Sections" items={[
         { id: 'deploy', label: 'Deployments', icon: Rocket },
         { id: 'photos', label: 'Photos', icon: Image },
         { id: 'music', label: 'Music', icon: Music },
         { id: 'messages', label: 'Messages', icon: MessageSquare },
         { id: 'accounts', label: 'Accounts', icon: Users },
-      ]} />
-      <div class="shell-main">
-        <TopBar onsearch={() => (paletteOpen = true)} apps={[
-          { label: 'Deploy', href: '#deploy', current: true },
-          { label: 'Image', href: '#image' },
-          { label: 'Drome', href: '#drome' },
-        ]}>
-          {#snippet actions()}
-            <Button variant="ghost" icon={Bell} label="Notifications" />
-            <Avatar name="Sam" size="s" />
-          {/snippet}
-        </TopBar>
-        <div class="shell-body">
-          <Breadcrumb items={[{ label: 'Chan', href: '#' }, { label: 'Deploy', href: '#' }, { label: 'Accounts panel' }]} />
-          {#if lastAction}<p class="muted">Last command: {lastAction}</p>{/if}
-        </div>
-      </div>
+        { id: 'prefs', label: 'Preferences', icon: Settings },
+      ]}>
+        {#snippet topbar()}
+          <TopBar onsearch={() => (paletteOpen = true)} apps={[
+            { label: 'Deploy', href: '#deploy', current: true },
+            { label: 'Image', href: '#image' },
+            { label: 'Drome', href: '#drome' },
+          ]}>
+            {#snippet actions()}
+              <Button variant="ghost" icon={Bell} label="Notifications" />
+              <Avatar name="Sam" size="s" />
+            {/snippet}
+          </TopBar>
+        {/snippet}
+        <Breadcrumb items={[{ label: 'Chan', href: '#' }, { label: 'Deploy', href: '#' }, { label: 'Accounts panel' }]} />
+        <p class="muted">Section: {current}{lastAction ? `. Last command: ${lastAction}` : ''}</p>
+      </AppShell>
     </div>
     <h3>Tabs</h3>
     <Tabs label="Service details" bind:selected={tab} tabs={[
@@ -540,6 +609,84 @@
     <QrPairing matrix={pairing.matrix} code={pairing.code} expiresIn={120} onrenew={() => (pairing = makePairing())}
       instructions="Scan this code with the mobile app, or type the code below." />
   </Section>
+
+  <Section title="Library" note="Covers, search in long lists, quick filters. The grid below holds 5,000 items and only draws the visible ones.">
+    <h3>Filters</h3>
+    <FilterChips label="Genres" bind:selected={genres} options={[
+      { value: 'jazz', label: 'Jazz', count: 128 }, { value: 'rock', label: 'Rock', count: 342 },
+      { value: 'electro', label: 'Electro', count: 87 }, { value: 'folk', label: 'Folk', count: 41 },
+    ]} />
+    <h3>Combobox</h3>
+    <div class="grid">
+      <Combobox label="Artist" bind:value={artist} placeholder="Type a name" options={[
+        { value: 'lanterns', label: 'The Lanterns', hint: '12 albums' }, { value: 'mira', label: 'Mira Sol', hint: '4 albums' },
+        { value: 'owen', label: 'Owen Hart Trio', hint: '7 albums' }, { value: 'eloise', label: 'Éloïse Marchand', hint: '2 albums' },
+      ]} />
+      <Combobox label="Platforms" multiple bind:values={platforms} help="Accents do not matter, Backspace removes the last one." options={[
+        { value: 'nes', label: 'NES' }, { value: 'snes', label: 'Super NES' }, { value: 'n64', label: 'Nintendo 64' },
+        { value: 'md', label: 'Mega Drive' }, { value: 'ps1', label: 'PlayStation' },
+      ]} />
+    </div>
+    <h3>Media cards</h3>
+    <div class="covers">
+      <MediaCard title={albums[0].title} subtitle={albums[0].subtitle} src={albums[0].cover} href="#album"
+        action={{ label: 'Play', icon: Play, onclick: () => (lastAction = 'Play album') }} />
+      <MediaCard title="The Long Way Up" subtitle="2024" ratio="poster" src={cover(265, 1, 300, 450)} badge="Requested" tone="warning" href="#film" />
+      <MediaCard title="Episode 4" subtitle="Night Ferry" ratio="wide" src={cover(180, 0, 480, 270)} progress={60} href="#episode" />
+      <MediaCard title="No cover yet" subtitle="Unknown artist" fallback={Music} />
+    </div>
+    <h3>Virtual list</h3>
+    <VirtualList label="Tracks" items={library} key={(i) => i.id} minColumn={140} gap={16} itemHeight={(w) => w + 54} height="420px">
+      {#snippet item(i)}<MediaCard title={i.title} subtitle={i.subtitle} src={i.cover} href="#track-{i.id}" />{/snippet}
+    </VirtualList>
+  </Section>
+
+  <Section title="Forms and settings" note="Forms, settings and confirmations.">
+    <h3>Form</h3>
+    <Form bind:values={profile} warnUnsaved={false} validate={(v) => ({
+      name: v.name.trim() ? '' : 'Enter a display name.',
+      email: /^\S+@\S+\.\S+$/.test(v.email) ? '' : 'Enter a complete email address.',
+    })} onsubmit={async () => { await new Promise((r) => setTimeout(r, 600)); toast({ title: 'Profile saved', tone: 'success' }); }}>
+      {#snippet children({ errors })}
+        <div class="grid">
+          <TextField label="Your display name" name="name" bind:value={profile.name} error={errors.name} />
+          <TextField label="Contact email" name="email" bind:value={profile.email} error={errors.email} />
+          <Select label="Region" name="region" bind:value={profile.region} options={[{ value: 'eu', label: 'Europe' }, { value: 'us', label: 'America' }]} />
+        </div>
+      {/snippet}
+    </Form>
+    <h3>Settings</h3>
+    <SettingGroup title="General" headingLevel={4}>
+      <SettingRow label="New release alerts" description="One message a week at most." icon={BellIcon}><Switch bind:checked={alerts}>New release alerts</Switch></SettingRow>
+      <SettingRow label="Interface language"><Select label="Interface language" bind:value={language} options={[{ value: 'en', label: 'English' }, { value: 'fr', label: 'Français' }]} /></SettingRow>
+      <SettingRow label="Library" description="Deletes playlists and history."><Button variant="danger" size="s" onclick={askReset}>Erase…</Button></SettingRow>
+    </SettingGroup>
+    {#if confirmResult}<p class="muted" role="status">Last answer: {confirmResult}</p>{/if}
+  </Section>
+
+  <Section title="Media" note="Playback is simulated. The accent can follow the cover: it is darkened or lightened until text stays readable.">
+    <h3>Player</h3>
+    <div class="player">
+      {#if lyricsOpen}<Lyrics lines={lyrics} {position} onseek={(s) => (position = s)} height="260px" />{/if}
+      <NowPlayingBar title={albums[track].title} subtitle={albums[track].subtitle} cover={albums[track].cover} {playing} {position} length={60}
+        onplay={() => (playing = !playing)} onseek={(s) => (position = s)} onprevious={() => playTrack(track - 1)} onnext={() => playTrack(track + 1)}
+        {shuffle} onshuffle={() => (shuffle = !shuffle)} {repeat} onrepeat={(m) => (repeat = m)} {favourite} onfavourite={() => (favourite = !favourite)}
+        volume={level} onvolume={(v) => (level = v)} queue={albums} current={albums[track].id} onqueue={(id) => playTrack(albums.findIndex((a) => a.id === id))}
+        {lyricsOpen} onlyrics={() => (lyricsOpen = !lyricsOpen)} />
+    </div>
+    <Switch bind:checked={coverAccent}>Accent from the cover</Switch>
+    <h3>Lightbox</h3>
+    <div class="row">
+      {#each pictures as picture, i (picture.src)}
+        <button type="button" class="thumb" aria-label="Open {picture.alt}" onclick={() => { boxIndex = i; boxOpen = true; }}><img src={picture.src} alt="" /></button>
+      {/each}
+    </div>
+    <Lightbox bind:open={boxOpen} bind:index={boxIndex} images={pictures} />
+  </Section>
+
+  <Section title="Remote control and gamepad" note="Arrows move to the nearest element, Enter or A activates, B goes back.">
+    <Switch bind:checked={remote}>Navigate this page with arrows or a gamepad</Switch>
+  </Section>
 </main>
 
 <style>
@@ -561,9 +708,7 @@
   .intro { margin: 4px 0 0; color: var(--chanui-color-text-muted); }
   .home { display: inline-flex; align-items: center; min-height: var(--chanui-size-touch-min); font: var(--chanui-typography-label); color: var(--chanui-color-accent-text); border-radius: var(--chanui-radius-pill); }
   .home:focus-visible { outline: none; box-shadow: var(--chanui-focus-ring); }
-  .shell { display: flex; height: 560px; border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-card); overflow: hidden; }
-  .shell-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .shell-body { padding: var(--chanui-space-24); }
+  .shell { height: 560px; border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-card); overflow: hidden; }
   .skeleton-row { display: flex; gap: 14px; align-items: center; }
   .skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: var(--chanui-space-8); }
   .stat { margin: 0; font: var(--chanui-typography-title1); font-size: 34px; }
@@ -578,6 +723,12 @@
   .phone { width: 390px; max-width: 100%; height: 560px; display: flex; flex-direction: column; border: 8px solid var(--chanui-color-border-strong); border-radius: 44px; overflow: hidden; background: var(--chanui-color-background); }
   .phone-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--chanui-space-16); }
   .chat { padding: var(--chanui-space-16); border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-card); background: var(--chanui-color-surface); }
+  .covers { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--chanui-space-16); align-items: end; }
+  .player { border: 1px solid var(--chanui-color-border); border-radius: var(--chanui-radius-card); background: var(--chanui-color-surface); }
+  .player > :global(.chanui-now-playing) { border-radius: 0 0 var(--chanui-radius-card) var(--chanui-radius-card); }
+  .thumb { padding: 0; border: 0; border-radius: var(--chanui-radius-input); background: none; cursor: zoom-in; }
+  .thumb img { display: block; width: 180px; border-radius: var(--chanui-radius-input); }
+  .thumb:focus-visible { outline: none; box-shadow: var(--chanui-focus-ring); }
   .muted { margin: 0; color: var(--chanui-color-text-muted); }
   h1 {
     margin: 0;

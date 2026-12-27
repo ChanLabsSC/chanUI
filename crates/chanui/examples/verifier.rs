@@ -12,6 +12,7 @@ include!("shared/uploads.rs");
 include!("shared/data.rs");
 include!("shared/inputs.rs");
 include!("shared/pages.rs");
+include!("shared/media.rs");
 
 const W: u32 = 1100;
 const H: u32 = 900;
@@ -57,11 +58,13 @@ impl Banc {
         self.scroll(100_000.0);
         for _ in 0..30 {
             if let Some(e) = self.try_find(label) {
+                self.wait(300);
                 return Some(e);
             }
             self.scroll(-500.0);
         }
         println!("  ÉCHEC : élément introuvable : {label}");
+        self.failures.set(self.failures.get() + 1);
         None
     }
 
@@ -81,7 +84,8 @@ impl Banc {
     }
 
     fn scroll(&self, delta_y: f32) {
-        let at = slint::LogicalPosition::new(W as f32 / 2.0, H as f32 / 2.0);
+        // Dans la marge : au centre, une liste virtuelle garderait la molette.
+        let at = slint::LogicalPosition::new(10.0, H as f32 / 2.0);
         self.galerie.window().dispatch_event(WindowEvent::PointerScrolled { position: at, delta_x: 0.0, delta_y });
         self.wait(30);
     }
@@ -92,6 +96,13 @@ impl Banc {
             .any(|e| e.is_valid() && e.size().width > 0.0 && e.size().height > 0.0 && e.computed_opacity() > 0.5);
         if shown != visible {
             println!("  ÉCHEC : « {label} » devrait être {}", if visible { "visible" } else { "absent" });
+            self.failures.set(self.failures.get() + 1);
+        }
+    }
+
+    fn check(&self, ok: bool, what: &str) {
+        if !ok {
+            println!("  ÉCHEC : {what}");
             self.failures.set(self.failures.get() + 1);
         }
     }
@@ -272,6 +283,7 @@ fn main() {
     wire_data(&galerie);
     wire_inputs(&galerie);
     wire_pages(&galerie);
+    wire_media(&galerie);
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures/verif");
     std::fs::create_dir_all(&out).unwrap();
     let b = Banc { failures: Default::default(), galerie, out };
@@ -431,7 +443,7 @@ fn main() {
     b.find("Journaux du déploiement");
     b.shot("21-journaux");
     b.expect("09:13:02 Info deploy : Image envoyée au registre", false);
-    b.expect("09:14:05 Erreur journal : Connexion refusée par la base (délai dépassé après 30 s)", true);
+    b.expect("09:14:05 Erreur journal: Connexion refusée par la base (délai dépassé après 30 s)", true);
     b.click("Info 3");
 
     // Arborescence : clic sur « lib », puis clavier : droite ouvre, droite descend, Entrée choisit.
@@ -577,6 +589,127 @@ fn main() {
     b.find("Code QR à scanner");
     b.shot("32-appairage");
     b.expect("Code QR à scanner", true);
+
+    // Library: chips, combobox with search, virtual grid and list from the keyboard.
+    b.click("Rock 342");
+    b.click("Artiste");
+    b.wait(100);
+    for c in ["e", "l", "o"] {
+        b.key(c);
+    }
+    b.expect("Éloïse Marchand", true);
+    b.expect("Mira Sol", false);
+    b.shot("33-combobox");
+    b.key(Key::Return);
+    b.wait(100);
+    b.expect_value("Artiste", "Éloïse Marchand");
+    b.click("Lire: Lumières du port 1");
+    b.find("Dernier choix : Album lancé"); // expect() ignores what is scrolled out
+    b.click("Avions en papier 2, Mira Sol");
+    b.key(Key::RightArrow);
+    b.shot("34-grille-clavier");
+    b.find("Dernier choix : Album 2");
+    b.key(Key::Return);
+    b.find("Dernier choix : Album 3");
+    b.shot("34-bibliotheque");
+    b.click("Titre 2, Mira Sol");
+    b.expect("Dernier choix : Titre 2", true);
+    b.key(Key::DownArrow);
+    b.key(Key::DownArrow);
+    b.key(Key::Return);
+    b.expect("Dernier choix : Titre 4", true);
+
+    // Structure: “More” tab, form, typed confirmation.
+    b.click("Largeur de téléphone");
+    b.wait(300);
+    b.click("Plus");
+    b.wait(500);
+    b.shot("35-coque");
+    b.key(Key::Tab);
+    b.key(Key::Tab);
+    b.key(Key::Return);
+    b.wait(500);
+    b.expect("Page de la coque : 5", true);
+    b.click("Adresse de contact");
+    for _ in 0.."exemple.fr".len() {
+        b.key(Key::Backspace);
+    }
+    b.expect("Modifications non enregistrées", true);
+    b.click("Enregistrer");
+    b.expect("Vérifie ces champs", true);
+    b.shot("36-formulaire");
+    b.click("Annuler les modifications");
+    b.expect("Vérifie ces champs", false);
+    b.expect("Modifications non enregistrées", false);
+    b.click("Effacer…");
+    b.wait(500);
+    b.shot("37-confirmation");
+    b.key(Key::Return);
+    b.expect("Effacer la bibliothèque ?", true);
+    for c in "effacer".chars() {
+        b.key(c);
+    }
+    b.key(Key::Return);
+    b.wait(400);
+    b.expect("Dernière réponse : effacée", true);
+    b.click("Effacer…");
+    b.wait(500);
+    b.key(Key::Escape);
+    b.wait(400);
+    b.expect("Dernière réponse : annulée", true);
+
+    // Player: lyrics, queue, repeat, accent; then the pictures.
+    b.find("Titre suivant");
+    b.click("Chacune m’attendait");
+    b.wait(400);
+    b.expect_selected("Chacune m’attendait");
+    b.expect_value("Position de lecture", "0:19 / 1:00");
+    b.click("Répétition : non");
+    b.expect("Répétition : tout", true);
+    b.click("File d’attente");
+    b.wait(100);
+    b.shot("38-file");
+    b.click("Jardin lent, Trio Hart");
+    b.key(Key::Escape);
+    b.wait(100);
+    b.expect("Jardin lent, Trio Hart", false);
+    let theme = b.galerie.global::<ChanTheme>();
+    let before = theme.get_accent();
+    b.click("Accent de la jaquette");
+    b.wait(50);
+    b.check(theme.get_accent() != before && theme.get_accent().green() > theme.get_accent().red(), "l’accent suit la jaquette verte");
+    b.shot("39-lecteur");
+    b.click("Accent de la jaquette");
+    b.wait(50);
+    b.check(theme.get_accent() == before, "l’accent du thème revient");
+    b.click("Voir les images");
+    b.wait(100);
+    b.expect("2 sur 3", true);
+    b.key(Key::RightArrow);
+    b.expect("3 sur 3", true);
+    b.key("+");
+    b.shot("40-images");
+    b.key(Key::Escape);
+    b.wait(50);
+    b.expect("3 sur 3", false);
+
+    // Remote control: arrows go from element to element, OK activates.
+    b.click("Télécommande");
+    b.click("Adresse de contact");
+    b.key(Key::Tab); // to “Enregistrer”
+    let press = |button| {
+        chanui::remote::press(b.galerie.window(), button);
+        b.wait(30);
+    };
+    let alerts = || ElementHandle::find_by_accessible_label(&b.galerie, "Alertes de sortie").find_map(|e| e.accessible_checked());
+    press(chanui::remote::Button::Down);
+    press(chanui::remote::Button::Ok);
+    b.check(alerts() == Some(false), "bas puis OK éteint l’interrupteur suivant");
+    press(chanui::remote::Button::Up);
+    press(chanui::remote::Button::Up);
+    b.key("x");
+    b.expect("Modifications non enregistrées", true);
+    b.click("Télécommande");
 
     // Thème sombre
     b.galerie.global::<ChanTheme>().set_dark(true);

@@ -430,3 +430,159 @@ msgstr "Précédent"
 msgctxt "Tour"
 msgid "{} of {}"
 msgstr "{} sur {}"
+
+msgctxt "AppShell"
+msgid "Main navigation"
+msgstr "Navigation principale"
+
+msgctxt "AppShell"
+msgid "More"
+msgstr "Plus"
+
+msgctxt "Combobox"
+msgid "Loading"
+msgstr "Chargement"
+
+msgctxt "Combobox"
+msgid "No results"
+msgstr "Aucun résultat"
+
+msgctxt "Combobox"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "ConfirmDialog"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "Form"
+msgid "Check these fields"
+msgstr "Vérifie ces champs"
+
+msgctxt "Form"
+msgid "Could not save"
+msgstr "Enregistrement impossible"
+
+msgctxt "Form"
+msgid "Discard"
+msgstr "Annuler les modifications"
+
+msgctxt "Form"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "Form"
+msgid "Unsaved changes"
+msgstr "Modifications non enregistrées"
+
+msgctxt "Lightbox"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "Lightbox"
+msgid "Next image"
+msgstr "Image suivante"
+
+msgctxt "Lightbox"
+msgid "Previous image"
+msgstr "Image précédente"
+
+msgctxt "Lightbox"
+msgid "Zoom in"
+msgstr "Agrandir"
+
+msgctxt "Lightbox"
+msgid "Zoom out"
+msgstr "Réduire"
+
+msgctxt "Lightbox"
+msgid "{} of {}"
+msgstr "{} sur {}"
+
+msgctxt "Lyrics"
+msgid "Back to the current line"
+msgstr "Revenir à la ligne en cours"
+
+msgctxt "Lyrics"
+msgid "Lyrics"
+msgstr "Paroles"
+
+msgctxt "Lyrics"
+msgid "No lyrics for this track"
+msgstr "Pas de paroles pour ce titre"
+
+msgctxt "Modal"
+msgid "Type “{}” to confirm"
+msgstr "Tape « {} » pour confirmer"
+
+msgctxt "NowPlayingBar"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "NowPlayingBar"
+msgid "Favourite"
+msgstr "Favori"
+
+msgctxt "NowPlayingBar"
+msgid "Lyrics"
+msgstr "Paroles"
+
+msgctxt "NowPlayingBar"
+msgid "Mute"
+msgstr "Couper le son"
+
+msgctxt "NowPlayingBar"
+msgid "Next track"
+msgstr "Titre suivant"
+
+msgctxt "NowPlayingBar"
+msgid "Now playing"
+msgstr "Lecture en cours"
+
+msgctxt "NowPlayingBar"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "NowPlayingBar"
+msgid "Play"
+msgstr "Lire"
+
+msgctxt "NowPlayingBar"
+msgid "Playback position"
+msgstr "Position de lecture"
+
+msgctxt "NowPlayingBar"
+msgid "Previous track"
+msgstr "Titre précédent"
+
+msgctxt "NowPlayingBar"
+msgid "Queue"
+msgstr "File d’attente"
+
+msgctxt "NowPlayingBar"
+msgid "Repeat: all"
+msgstr "Répétition : tout"
+
+msgctxt "NowPlayingBar"
+msgid "Repeat: off"
+msgstr "Répétition : non"
+
+msgctxt "NowPlayingBar"
+msgid "Repeat: one track"
+msgstr "Répétition : un titre"
+
+msgctxt "NowPlayingBar"
+msgid "Shuffle"
+msgstr "Lecture aléatoire"
+
+msgctxt "NowPlayingBar"
+msgid "The queue is empty"
+msgstr "La file d’attente est vide"
+
+msgctxt "NowPlayingBar"
+msgid "Unmute"
+msgstr "Remettre le son"
+
+msgctxt "NowPlayingBar"
+msgid "Volume"
+msgstr "Volume"

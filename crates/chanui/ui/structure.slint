@@ -1,0 +1,268 @@
+// App structure: shell, form, confirmation, settings, remote control.
+import { ChanTheme, ChanSize, ChanType, ChanRadius, ChanBreakpoint } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { Icon, Tone } from "common.slint";
+import { Button, ButtonVariant } from "button.slint";
+import { Alert } from "feedback.slint";
+import { NavItem, Sidebar, Modal, Pressable } from "navigation.slint";
+import { BottomTabs, BottomTabEntry, BottomSheet } from "pages.slint";
+
+/**
+ * Shell of an app: sidebar when wide, bottom tabs when narrow (past five destinations, the rest goes under “More”).
+ * Children stack in a column: usually a TopBar, the page (with `vertical-stretch: 1`), then a NowPlayingBar.
+ */
+export component AppShell inherits Rectangle {
+    in property <[NavItem]> items;
+    in-out property <int> current-index;
+    in-out property <bool> collapsed;
+    in property <string> heading;
+    in property <string> brand: "Chan";
+    in property <string> initial: "C";
+    out property <bool> narrow: root.width < ChanBreakpoint.tablet;
+    callback selected(index: int);
+    // Explicit sizes: `narrow` depends on the width, so the content cannot decide it.
+    min-width: 320px;
+    preferred-width: 1000px;
+    min-height: 320px;
+    preferred-height: 700px;
+    background: ChanTheme.background;
+    clip: true;
+
+    pure function tab(i: int) -> BottomTabEntry {
+        return { label: root.items[i].label, icon: root.items[i].icon, badge: 0 };
+    }
+    property <BottomTabEntry> more: { label: @tr("More"), icon: ChanIcons.ellipsis, badge: 0 };
+    // Slint has no way to slice a model: one list per length.
+    property <[BottomTabEntry]> tabs:
+        root.items.length > 5 ? [root.tab(0), root.tab(1), root.tab(2), root.tab(3), root.more]
+        : root.items.length == 5 ? [root.tab(0), root.tab(1), root.tab(2), root.tab(3), root.tab(4)]
+        : root.items.length == 4 ? [root.tab(0), root.tab(1), root.tab(2), root.tab(3)]
+        : root.items.length == 3 ? [root.tab(0), root.tab(1), root.tab(2)]
+        : root.items.length == 2 ? [root.tab(0), root.tab(1)] : [root.tab(0)];
+    property <bool> has-more: root.items.length > 5;
+    function choose(i: int) {
+        root.current-index = i;
+        root.selected(i);
+    }
+
+    Rectangle {
+    x: 0;
+    y: 0;
+    width: root.width;
+    height: root.height;
+    HorizontalLayout {
+        if !root.narrow: Sidebar {
+            items: root.items;
+            current-index <=> root.current-index;
+            collapsed <=> root.collapsed;
+            heading: root.heading;
+            brand: root.brand;
+            initial: root.initial;
+            selected(i) => { root.selected(i); }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            @children
+            if root.narrow: tabs-bar := BottomTabs {
+                // Copied and not bound: “More” opens the sheet without being a page.
+                property <int> wanted: root.has-more ? Math.min(4, root.current-index) : root.current-index;
+                label: root.heading != "" ? root.heading : @tr("Main navigation");
+                tabs: root.tabs;
+                init => { self.current = self.wanted; }
+                changed wanted => { self.current = self.wanted; }
+                selected(i) => {
+                    if root.has-more && i == 4 {
+                        self.current = self.wanted;
+                        sheet.open();
+                    } else { root.choose(i); }
+                }
+            }
+        }
+    }
+    }
+    sheet := BottomSheet {
+        title: @tr("More");
+        VerticalLayout {
+            spacing: ChanSize.sidebar-gap;
+            for item[i] in root.items: VerticalLayout {
+                if i >= 4: entry := Pressable {
+                    height: ChanSize.sidebar-item;
+                    radius: 16px;
+                    accessible-role: button;
+                    accessible-label: item.label;
+                    accessible-item-selected: i == root.current-index;
+                    accessible-action-default => { self.activated(); }
+                    activated => { sheet.close(); root.choose(i); }
+                    Rectangle {
+                        border-radius: 16px;
+                        background: i == root.current-index ? ChanTheme.accent-soft : entry.hovered ? ChanTheme.active : transparent;
+                    }
+                    Icon { x: 14px; source: item.icon; size: ChanSize.icon-l; color: i == root.current-index ? ChanTheme.accent-text : ChanTheme.text-muted; }
+                    Text { x: 48px; text: item.label; color: i == root.current-index ? ChanTheme.accent-text : ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; accessible-role: none; }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Frame of a form: error summary, fields (children), save and discard. The app validates in `submitted`,
+ * then fills `errors` (one per invalid field), `failure` or clears `dirty`.
+ */
+export component Form inherits VerticalLayout {
+    in property <[string]> errors;
+    /** Saving failed: message to show. */
+    in property <string> failure;
+    in property <bool> submitting;
+    in property <bool> dirty;
+    in property <string> submit-text: @tr("Save");
+    callback submitted();
+    callback discarded();
+    /** Click on an error of the summary: focus its field. */
+    callback error-clicked(index: int);
+    spacing: 16px;
+    alignment: start;
+    if root.errors.length > 0: Rectangle {
+        border-radius: 16px;
+        background: ChanTheme.error-background;
+        accessible-role: groupbox;
+        accessible-label: @tr("Check these fields");
+        VerticalLayout {
+            padding: 14px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 2px;
+            Text { text: @tr("Check these fields"); color: ChanTheme.error-text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; }
+            for message[i] in root.errors: Pressable {
+                height: 32px;
+                radius: ChanRadius.field;
+                accessible-role: button;
+                accessible-label: message;
+                accessible-action-default => { root.error-clicked(i); }
+                activated => { root.error-clicked(i); }
+                Text { x: 0; width: 100%; height: 100%; text: message; color: ChanTheme.error-text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; vertical-alignment: center; overflow: elide; accessible-role: none; }
+            }
+        }
+    }
+    @children
+    if root.failure != "": Alert { tone: Tone.error; title: @tr("Could not save"); text: root.failure; }
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.dirty && !root.submitting ? @tr("Unsaved changes") : "";
+            color: ChanTheme.text-muted;
+            font-size: ChanType.small-size;
+            vertical-alignment: center;
+        }
+        if root.dirty: Button { text: @tr("Discard"); variant: ghost; enabled: !root.submitting; clicked => { root.discarded(); } }
+        Button { text: root.submit-text; loading: root.submitting; clicked => { root.submitted(); } }
+    }
+}
+
+/** Confirmation. Place it as a direct child of the window, then call `open()`. */
+export component ConfirmDialog {
+    in property <string> title;
+    in property <string> description;
+    in property <string> confirm-text;
+    in property <string> cancel-text: @tr("Cancel");
+    /** Destructive action: red button and warning icon. */
+    in property <bool> danger;
+    /** Text to type before confirming (e.g. the name of what gets deleted). */
+    in property <string> required-text;
+    callback confirmed();
+    callback cancelled();
+    width: 100%;
+    height: 100%;
+    property <bool> yes;
+    public function open() {
+        root.yes = false;
+        modal.open();
+    }
+    function accept-it() {
+        root.yes = true;
+        modal.close();
+    }
+    modal := Modal {
+        title: root.title;
+        description: root.description;
+        required-text: root.required-text;
+        icon: root.danger ? ChanIcons.triangle-alert : ChanIcons.circle-question-mark;
+        icon-background: root.danger ? ChanTheme.error-background : ChanTheme.info-background;
+        icon-color: root.danger ? ChanTheme.error-text : ChanTheme.info-text;
+        accepted => { root.accept-it(); }
+        // Answered once the dialog is gone, so the app can open something else.
+        closed => { if root.yes { root.confirmed(); } else { root.cancelled(); } }
+        Button { text: root.cancel-text; variant: secondary; clicked => { modal.close(); } }
+        Button { text: root.confirm-text; variant: root.danger ? ButtonVariant.danger : ButtonVariant.primary; enabled: modal.ready; clicked => { root.accept-it(); } }
+    }
+}
+
+/** Group of `SettingRow`. */
+export component SettingGroup inherits VerticalLayout {
+    in property <string> title;
+    spacing: 12px;
+    alignment: start;
+    Text { text: root.title; color: ChanTheme.text; font-size: ChanType.title3-size; font-weight: ChanType.title3-weight; }
+    Rectangle {
+        border-radius: ChanRadius.card;
+        border-width: 1px;
+        border-color: ChanTheme.border;
+        background: ChanTheme.surface;
+        VerticalLayout { @children }
+    }
+}
+
+/**
+ * One setting: its name, a description, and the control as a child. Name the control for screen readers without
+ * writing it twice: `Switch { label: … }`, `Select { label: …; hide-label: true; }`.
+ */
+export component SettingRow {
+    in property <string> label;
+    in property <string> description;
+    in property <image> icon;
+    in property <bool> divider: true;
+    HorizontalLayout {
+        padding: 14px;
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 16px;
+        if root.icon.width > 0: VerticalLayout { alignment: center; Icon { source: root.icon; size: ChanSize.icon-l; color: ChanTheme.text-muted; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.label; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; wrap: word-wrap; accessible-role: none; }
+            if root.description != "": Text { text: root.description; color: ChanTheme.text-muted; font-size: ChanType.small-size; wrap: word-wrap; }
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            @children
+        }
+    }
+    if root.divider: Rectangle { y: parent.height - 1px; height: 1px; background: ChanTheme.border; }
+}
+
+/**
+ * Remote control and gamepad: wrap the page in it. Arrows that no component uses move the focus, down and right
+ * to the next element, up and left to the previous one. Slint cannot move the focus by itself: connect
+ * `move-focus` to `chanui::remote::move_focus`.
+ */
+export component RemoteScope {
+    in property <bool> enabled: true;
+    callback move-focus(forward: bool);
+    /** Back button of the remote, or Escape, that nothing else used. */
+    callback back();
+    forward-focus: fs;
+    fs := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.DownArrow || event.text == Key.RightArrow { root.move-focus(true); return accept; }
+            if event.text == Key.UpArrow || event.text == Key.LeftArrow { root.move-focus(false); return accept; }
+            if event.text == Key.Escape || event.text == Key.Back { root.back(); return accept; }
+            reject
+        }
+        VerticalLayout { @children }
+    }
+}

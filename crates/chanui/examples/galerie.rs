@@ -9,6 +9,7 @@ include!("shared/uploads.rs");
 include!("shared/data.rs");
 include!("shared/inputs.rs");
 include!("shared/pages.rs");
+include!("shared/media.rs");
 
 const COMMANDS: [(&str, &str, &str); 4] = [
     ("Nouveau déploiement", "Deploy", "Actions"),
@@ -17,28 +18,13 @@ const COMMANDS: [(&str, &str, &str); 4] = [
     ("Réglages", "Chan", "Résultats"),
 ];
 
-fn sans_accents(s: &str) -> String {
-    s.to_lowercase()
-        .chars()
-        .map(|c| match c {
-            'à' | 'â' | 'ä' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            other => other,
-        })
-        .collect()
-}
-
 /// Commandes dont le libellé contient la recherche ; le titre de groupe n'est montré qu'une fois.
 fn filter_commands(query: &str) -> Vec<CommandEntry> {
-    let q = sans_accents(query);
+    let q = chanui::media::search_key(query);
     let mut last_group = "";
     COMMANDS
         .iter()
-        .filter(|(label, ..)| sans_accents(label).contains(&q))
+        .filter(|(label, ..)| chanui::media::search_key(label).contains(&q))
         .map(|&(label, hint, group)| {
             let shown = if group == last_group { "" } else { group };
             last_group = group;
@@ -132,6 +118,7 @@ fn main() -> Result<(), slint::PlatformError> {
     wire_data(&galerie);
     wire_inputs(&galerie);
     wire_pages(&galerie);
+    wire_media(&galerie);
     galerie.run()
 }
 

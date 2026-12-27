@@ -125,6 +125,9 @@ app.run()`,
     ['Content', 'Card, List, Avatar, AvatarGroup, Table, Accordion, ChatBubble, AudioPlayer'],
     ['Data', 'LogViewer, StatCard, Gauge, FileTree, DiffViewer'],
     ['Advanced input', 'DatePicker, TimeField, Stepper, Slider, TagInput, SortableList, DropZone'],
+    ['Library', 'MediaCard, Combobox, FilterChips, VirtualList'],
+    ['Structure', 'AppShell, Form, ConfirmDialog, SettingGroup, SettingRow'],
+    ['Media', 'NowPlayingBar, Lyrics, Lightbox'],
     ['Pages and mobile', 'StatusPage, WelcomeScreen, ContextMenu, BottomTabs, BottomSheet, Tour, QrPairing'],
   ];
 </script>
@@ -245,7 +248,7 @@ app.run()`,
   </section>
 
   <p class="facts">
-    51 components · Svelte 5, Rust, C++, JavaScript, Python · light and dark themes · every page checked with axe and keyboard-only tests ·
+    63 components · Svelte 5, Rust, C++, JavaScript, Python · light and dark themes · every page checked with axe and keyboard-only tests ·
     fonts and icons bundled, no CDN · MIT licensed
   </p>
 

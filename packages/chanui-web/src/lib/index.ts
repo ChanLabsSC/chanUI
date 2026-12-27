@@ -70,3 +70,27 @@ export { default as BottomTabs, type BottomTab } from './components/BottomTabs.s
 export { default as BottomSheet } from './components/BottomSheet.svelte';
 export { default as Tour, type TourStep } from './components/Tour.svelte';
 export { default as QrPairing } from './components/QrPairing.svelte';
+
+// Library
+export { default as MediaCard } from './components/MediaCard.svelte';
+export { default as Combobox } from './components/Combobox.svelte';
+export { default as FilterChips } from './components/FilterChips.svelte';
+export { default as VirtualList } from './components/VirtualList.svelte';
+
+// Structure
+export { confirm, type ConfirmInput } from './confirm.svelte';
+export { default as AppShell } from './components/AppShell.svelte';
+export { default as Form } from './components/Form.svelte';
+export { default as ConfirmDialog } from './components/ConfirmDialog.svelte';
+export { default as SettingGroup } from './components/SettingGroup.svelte';
+export { default as SettingRow } from './components/SettingRow.svelte';
+
+// Media
+export { parseLrc, currentLine, clock, type LyricLine } from './media';
+export { accentFromImage, applyAccent, dominantColor, readableAccent, type Rgb } from './accent';
+export { default as NowPlayingBar, type QueueTrack } from './components/NowPlayingBar.svelte';
+export { default as Lyrics } from './components/Lyrics.svelte';
+export { default as Lightbox } from './components/Lightbox.svelte';
+
+// Remote control and gamepad
+export { startSpatialNavigation, type SpatialOptions } from './spatial';

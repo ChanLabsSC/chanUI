@@ -4,9 +4,10 @@ use std::rc::Rc;
 
 use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
 use slint::platform::{Platform, WindowAdapter};
-use slint::{ComponentHandle, PhysicalSize, Rgb8Pixel};
+use slint::{ComponentHandle, Model, PhysicalSize, Rgb8Pixel, VecModel};
 
 slint::include_modules!();
+include!("shared/media.rs");
 
 struct CapturePlatform(Rc<MinimalSoftwareWindow>);
 
@@ -17,13 +18,14 @@ impl Platform for CapturePlatform {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let (width, height) = (1100u32, 5200u32);
+    let (width, height) = (1100u32, 8600u32);
     let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(CapturePlatform(window.clone())))?;
 
     let galerie = Galerie::new()?;
     // The gallery demo text is French: show the components in French too.
     slint::select_bundled_translation("fr").expect("French translation is bundled");
+    wire_media(&galerie);
     window.set_size(PhysicalSize::new(width, height));
     galerie.show()?;
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures");

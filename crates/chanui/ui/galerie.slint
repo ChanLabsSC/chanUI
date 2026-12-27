@@ -10,9 +10,12 @@ import {
     StatusKind, StatusPage, WelcomeScreen, ContextMenu, BottomTabEntry, BottomTabs, BottomSheet, TourStepEntry, Tour, QrPairing,
     ChanDate, DatePicker, TimeField, StepEntry, Stepper, Slider, TagInput, SortableList,
     LogLevel, LogEntry, LogViewer, TrendDirection, StatCard, Gauge, TreeRow, FileTree, DiffKind, DiffRow, DiffViewer,
+    MediaRatio, MediaItem, MediaCard, MediaGrid, VirtualRow, VirtualList, ChipEntry, FilterChips, ComboOption, Combobox,
+    AppShell, Form, ConfirmDialog, SettingGroup, SettingRow, RemoteScope,
+    RepeatMode, QueueEntry, NowPlayingBar, LyricEntry, Lyrics, LightboxImage, Lightbox,
 } from "index.slint";
 
-export { ChanTheme, ToastData, CommandEntry, Tone, UploadData, LogLevel, LogEntry, TreeRow, DiffKind, DiffRow }
+export { ChanTheme, ToastData, CommandEntry, Tone, UploadData, LogLevel, LogEntry, TreeRow, DiffKind, DiffRow, MediaItem, VirtualRow, ChipEntry, ComboOption, QueueEntry, LyricEntry, LightboxImage }
 
 component Section inherits VerticalLayout {
     in property <string> title;
@@ -93,6 +96,47 @@ export component Galerie inherits Window {
     in property <string> qr-code;
     callback qr-renew();
     callback order-moved(from: int, to: int);
+    // Library, forms and media.
+    in property <[MediaItem]> albums;
+    in property <[VirtualRow]> songs;
+    in property <[ChipEntry]> genres;
+    callback genre-toggled(index: int);
+    in property <[ComboOption]> artists;
+    in property <string> artist;
+    callback artist-search(query: string);
+    callback artist-chosen(index: int);
+    property <string> mail: "sam@exemple.fr";
+    property <string> saved-mail: "sam@exemple.fr";
+    property <bool> mail-refused;
+    property <string> answer: "aucune";
+    property <int> shell-page;
+    property <bool> shell-phone;
+    in property <[QueueEntry]> queue;
+    property <int> track;
+    property <bool> media-playing;
+    property <duration> media-position: 14s;
+    property <bool> media-shuffle;
+    property <RepeatMode> media-repeat;
+    property <bool> media-favourite: true;
+    property <float> media-volume: 0.7;
+    property <bool> lyrics-open: true;
+    in property <[LyricEntry]> lyrics;
+    in property <[LightboxImage]> pictures;
+    property <bool> cover-accent;
+    /** Accent for the current cover, or the theme's. The app computes it with `chanui::accent`. */
+    callback accent-wanted(on: bool, track: int, dark: bool);
+    function update-accent() { root.accent-wanted(root.cover-accent, root.track, ChanTheme.dark); }
+    property <bool> dark-now: ChanTheme.dark;
+    changed cover-accent => { root.update-accent(); }
+    changed track => { root.update-accent(); }
+    changed dark-now => { root.update-accent(); }
+    in-out property <bool> remote;
+    callback move-focus(forward: bool);
+    Timer {
+        interval: 1s;
+        running: root.media-playing;
+        triggered => { root.media-position = root.media-position >= 60s ? 0s : root.media-position + 1s; }
+    }
     callback browse-files();
     callback remove-upload(id: int);
     // Lecture simulée : l'app réelle branche ici sa bibliothèque audio.
@@ -115,6 +159,11 @@ export component Galerie inherits Window {
             if event.modifiers.control && (event.text == "k" || event.text == "K") { palette.open(); return accept; }
             reject
         }
+        remote-scope := RemoteScope {
+        width: 100%;
+        height: 100%;
+        enabled: root.remote;
+        move-focus(forward) => { root.move-focus(forward); }
         scroller := ScrollView {
             VerticalLayout {
                 padding: 32px;
@@ -667,7 +716,114 @@ export component Galerie inherits Window {
                         renew => { root.qr-renew(); }
                     }
                 }
+
+                Section {
+                    title: "Bibliothèque";
+                    note: "Jaquettes, recherche dans les longues listes, filtres rapides. La grille contient 5 000 éléments et ne crée que ceux qui se voient.";
+                    Caption { text: "Filtres"; }
+                    FilterChips { label: "Genres"; chips: root.genres; toggled(i) => { root.genre-toggled(i); } }
+                    Caption { text: "Liste avec recherche"; }
+                    Combobox {
+                        label: "Artiste";
+                        placeholder: "Choisir un artiste";
+                        options: root.artists;
+                        text: root.artist;
+                        search(q) => { root.artist-search(q); }
+                        chosen(i) => { root.artist-chosen(i); }
+                    }
+                    Caption { text: "Cartes média"; }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        alignment: start;
+                        MediaCard { width: 180px; title: root.albums[0].title; subtitle: root.albums[0].subtitle; cover: root.albums[0].cover; action-icon: ChanIcons.play; action-label: "Lire"; clicked => { root.last-action = "Album ouvert"; } action => { root.last-action = "Album lancé"; } }
+                        MediaCard { width: 180px; title: "Le long chemin"; subtitle: "2024"; ratio: MediaRatio.poster; cover: root.albums[1].cover; badge: "Demandé"; tone: Tone.warning; }
+                        MediaCard { width: 180px; title: "Épisode 4"; subtitle: "Bac de nuit"; ratio: MediaRatio.wide; cover: root.albums[2].cover; progress: 0.6; }
+                        MediaCard { width: 180px; title: "Sans jaquette"; subtitle: "Artiste inconnu"; fallback: ChanIcons.music; }
+                    }
+                    Caption { text: "Grille et liste virtuelles"; }
+                    MediaGrid { height: 420px; label: "Albums"; items: root.albums; clicked(i) => { root.last-action = "Album " + (i + 1); } }
+                    VirtualList { height: 240px; label: "Titres"; rows: root.songs; clicked(i) => { root.last-action = "Titre " + (i + 1); } }
+                    Text { text: "Dernier choix : " + root.last-action; color: ChanTheme.text-muted; }
+                }
+
+                Section {
+                    title: "Structure";
+                    note: "La coque passe aux onglets du bas quand elle est étroite.";
+                    Caption { text: "Coque d’application"; }
+                    Line { Switch { text: "Largeur de téléphone"; checked <=> root.shell-phone; } }
+                    HorizontalLayout {
+                        alignment: start;
+                        AppShell {
+                            width: root.shell-phone ? 390px : 1000px;
+                            height: 440px;
+                            brand: "Drome";
+                            initial: "D";
+                            current-index <=> root.shell-page;
+                            items: [
+                                { label: "Accueil", icon: ChanIcons.house }, { label: "Albums", icon: ChanIcons.disc-3 }, { label: "Titres", icon: ChanIcons.music },
+                                { label: "Paroles", icon: ChanIcons.mic-vocal }, { label: "Fichiers", icon: ChanIcons.folder }, { label: "Préférences", icon: ChanIcons.settings },
+                            ];
+                            Rectangle { vertical-stretch: 1; Text { text: "Page de la coque : " + root.shell-page; color: ChanTheme.text-muted; } }
+                        }
+                    }
+                    Caption { text: "Formulaire"; }
+                    Form {
+                        dirty: root.mail != root.saved-mail;
+                        errors: root.mail-refused ? ["Écris une adresse complète."] : [];
+                        submitted => {
+                            root.mail-refused = root.mail == "" || root.mail == "sam@";
+                            if !root.mail-refused { root.saved-mail = root.mail; }
+                        }
+                        discarded => { root.mail = root.saved-mail; root.mail-refused = false; }
+                        error-clicked => { mail-field.focus(); }
+                        mail-field := TextField { label: "Adresse de contact"; text <=> root.mail; error: root.mail-refused ? "Écris une adresse complète." : ""; }
+                    }
+                    Caption { text: "Réglages"; }
+                    SettingGroup {
+                        title: "Général";
+                        SettingRow { label: "Alertes de sortie"; description: "Un message par semaine au plus."; icon: ChanIcons.bell; Switch { label: "Alertes de sortie"; checked: true; } }
+                        SettingRow { label: "Langue"; Select { label: "Langue"; hide-label: true; options: ["Français", "English"]; } }
+                        SettingRow { label: "Bibliothèque"; description: "Dernière réponse : " + root.answer; divider: false; Button { text: "Effacer…"; variant: danger; size: s; clicked => { erase.open(); } } }
+                    }
+                }
+
+                Section {
+                    title: "Média";
+                    note: "Lecture simulée. L’accent peut suivre la jaquette : il est foncé ou éclairci jusqu’à rester lisible.";
+                    if root.lyrics-open: Lyrics { height: 260px; lines: root.lyrics; position: root.media-position; seek(p) => { root.media-position = p; } }
+                    NowPlayingBar {
+                        title: root.queue[root.track].title;
+                        subtitle: root.queue[root.track].subtitle;
+                        cover: root.queue[root.track].cover;
+                        playing: root.media-playing;
+                        position: root.media-position;
+                        length: 60s;
+                        shuffle: root.media-shuffle;
+                        repeat: root.media-repeat;
+                        favourite: root.media-favourite;
+                        volume: root.media-volume;
+                        lyrics-open: root.lyrics-open;
+                        queue: root.queue;
+                        queue-index: root.track;
+                        toggle-play => { root.media-playing = !root.media-playing; }
+                        seek(p) => { root.media-position = p; }
+                        previous => { root.track = Math.mod(root.track - 1 + root.queue.length, root.queue.length); }
+                        next => { root.track = Math.mod(root.track + 1, root.queue.length); }
+                        toggle-shuffle => { root.media-shuffle = !root.media-shuffle; }
+                        repeat-changed(m) => { root.media-repeat = m; }
+                        toggle-favourite => { root.media-favourite = !root.media-favourite; }
+                        volume-changed(v) => { root.media-volume = v; }
+                        toggle-lyrics => { root.lyrics-open = !root.lyrics-open; }
+                        queue-clicked(i) => { root.track = i; }
+                    }
+                    Line {
+                        Switch { text: "Accent de la jaquette"; checked <=> root.cover-accent; }
+                        Switch { text: "Télécommande"; checked <=> root.remote; }
+                        Button { text: "Voir les images"; variant: secondary; icon: ChanIcons.image; clicked => { box.open(1); } }
+                    }
+                }
             }
+        }
         }
     }
 
@@ -678,6 +834,16 @@ export component Galerie inherits Window {
         Button { text: "Annuler"; variant: secondary; clicked => { confirm.close(); } }
         Button { text: "Supprimer"; variant: danger; clicked => { confirm.close(); root.show-toast(4); } }
     }
+    erase := ConfirmDialog {
+        title: "Effacer la bibliothèque ?";
+        description: "Toutes les listes de lecture sont supprimées.";
+        confirm-text: "Effacer";
+        danger: true;
+        required-text: "effacer";
+        confirmed => { root.answer = "effacée"; }
+        cancelled => { root.answer = "annulée"; }
+    }
+    box := Lightbox { images: root.pictures; }
     palette := CommandPalette {
         items: root.commands;
         query-changed(q) => { root.palette-query(q); }

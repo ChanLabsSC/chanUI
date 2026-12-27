@@ -50,7 +50,7 @@ component ChoiceRow {
             root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation;
         }
         key-pressed(event) => {
-            if event.text == Key.Space { root.activate(); return accept; }
+            if event.text == Key.Return || event.text == Key.Space { root.activate(); return accept; }
             reject
         }
     }
@@ -135,12 +135,14 @@ export component Radio {
 
 export component Switch {
     in property <string> text;
+    /** Name for screen readers when `text` is empty (already written next to it, as in SettingRow). */
+    in property <string> label: root.text;
     in-out property <bool> checked;
     in property <bool> enabled: true;
     callback toggled(checked: bool);
     forward-focus: row;
     accessible-role: switch;
-    accessible-label: root.text;
+    accessible-label: root.label;
     accessible-checkable: true;
     accessible-checked: root.checked;
     accessible-enabled: root.enabled;
@@ -152,7 +154,7 @@ export component Switch {
         mark-width: 48px;
         mark-height: 28px;
         mark-radius: 14px;
-        gap: 12px;
+        gap: root.text == "" ? 0px : 12px;
         activate => {
             root.checked = !root.checked;
             root.toggled(root.checked);

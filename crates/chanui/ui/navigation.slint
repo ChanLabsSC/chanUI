@@ -1,6 +1,7 @@
 import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius, ChanSpace } from "tokens.slint";
 import { ChanIcons } from "icons.slint";
 import { FocusRing, Icon } from "common.slint";
+import { TextField } from "fields.slint";
 
 export struct NavItem {
     label: string,
@@ -28,6 +29,8 @@ export struct CommandEntry {
 /** Zone cliquable focusable : Entrée et Espace activent, anneau au focus clavier. */
 export component Pressable {
     in property <bool> enabled: true;
+    /** Off when a parent handles the keyboard for its children. */
+    in property <bool> focusable: true;
     in property <length> radius;
     in property <bool> ring: true;
     out property <bool> hovered: area.has-hover;
@@ -45,7 +48,7 @@ export component Pressable {
         clicked => { root.activated(); }
     }
     fs := FocusScope {
-        enabled: root.enabled;
+        enabled: root.enabled && root.focusable;
         focus-on-click: false;
         focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
         key-pressed(event) => {
@@ -764,6 +767,12 @@ export component Modal {
     in property <image> icon;
     in property <color> icon-background: ChanTheme.error-background;
     in property <color> icon-color: ChanTheme.error-text;
+    /** Text to type before `ready` becomes true (e.g. the name of what gets deleted). */
+    in property <string> required-text;
+    property <string> typed;
+    out property <bool> ready: root.required-text == "" || root.typed == root.required-text;
+    /** Enter in the typed field, once `ready`. */
+    callback accepted();
     callback closed();
     // Couvre son parent (la fenêtre) : sans ça, le composant mesure 0 × 0 et sa fenêtre surgissante est invisible.
     width: 100%;
@@ -772,6 +781,7 @@ export component Modal {
     property <bool> closing;
     public function open() {
         root.shown = false;
+        root.typed = "";
         popup.show();
     }
     /** Sortie animée (base, courbe « sortie »), puis fermeture. */
@@ -796,6 +806,12 @@ export component Modal {
             }
         }
         property <bool> visible-now: root.shown && !root.closing;
+        // Around everything: Escape works whatever has the focus inside.
+        modal-fs := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.Escape { root.close(); return accept; }
+            reject
+        }
         Rectangle {
             background: ChanTheme.shadow-overlay;
             opacity: popup.visible-now ? 1 : 0;
@@ -857,6 +873,17 @@ export component Modal {
                     font-size: ChanType.label-size;
                     wrap: word-wrap;
                 }
+                if root.required-text != "": VerticalLayout {
+                    padding-top: 10px;
+                    typed-field := TextField {
+                        label: @tr("Type “{}” to confirm", root.required-text);
+                        text <=> root.typed;
+                        // Once shown: at creation, the dialog takes the focus itself.
+                        property <bool> dialog-shown: root.shown;
+                        changed dialog-shown => { if self.dialog-shown { self.focus(); } }
+                        accepted => { if root.ready { root.accepted(); } }
+                    }
+                }
                 HorizontalLayout {
                     padding-top: 18px;
                     spacing: 10px;
@@ -864,12 +891,7 @@ export component Modal {
                     @children
                 }
             }
-            modal-fs := FocusScope {
-                key-pressed(event) => {
-                    if event.text == Key.Escape { root.close(); return accept; }
-                    reject
-                }
-            }
+        }
         }
     }
 }

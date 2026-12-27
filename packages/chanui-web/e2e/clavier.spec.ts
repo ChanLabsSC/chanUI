@@ -40,7 +40,7 @@ test('palette : Ctrl K, filtre, Entrée', async ({ page }) => {
   await page.keyboard.press('Control+k');
   const input = page.getByRole('combobox', { name: 'Search' });
   await expect(input).toBeFocused();
-  await input.fill('regl');
+  await input.fill('sett');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Last command: Settings')).toBeVisible();
 });
@@ -116,16 +116,17 @@ test('zone de dépôt : choisir un fichier lance l’envoi simulé', async ({ pa
 });
 
 test('lecteur audio : lecture, pause, son coupé', async ({ page }) => {
-  const play = page.getByRole('button', { name: 'Play' });
+  const audio = page.locator('.chanui-audio');
+  const play = audio.getByRole('button', { name: 'Play' });
   await play.click();
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+  await expect(audio.getByRole('button', { name: 'Pause' })).toBeVisible();
   await page.waitForTimeout(600);
   const t = await page.locator('.chanui-audio audio').evaluate((a: HTMLAudioElement) => a.currentTime);
   expect(t).toBeGreaterThan(0.1);
-  await page.getByRole('button', { name: 'Pause' }).click();
-  await page.getByRole('button', { name: 'Mute' }).click();
-  await expect(page.getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
-  const seek = page.getByRole('slider', { name: 'Playback position' });
+  await audio.getByRole('button', { name: 'Pause' }).click();
+  await audio.getByRole('button', { name: 'Mute' }).click();
+  await expect(audio.getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
+  const seek = audio.getByRole('slider', { name: 'Playback position' });
   await seek.focus();
   await page.keyboard.press('ArrowRight');
   await expect(seek).toHaveAttribute('aria-valuetext', /\d:\d\d \/ 0:06/);
@@ -210,7 +211,7 @@ test('heure : flèches et chiffres', async ({ page }) => {
 });
 
 test('curseurs : flèches, paliers, deux poignées qui ne se croisent pas', async ({ page }) => {
-  const volume = page.getByRole('slider', { name: 'Volume' });
+  const volume = page.locator('.chanui-slider').getByRole('slider', { name: 'Volume' });
   await volume.focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('PageUp');
@@ -226,7 +227,7 @@ test('curseurs : flèches, paliers, deux poignées qui ne se croisent pas', asyn
 });
 
 test('curseur : clic sur la piste', async ({ page }) => {
-  const volume = page.getByRole('slider', { name: 'Volume' });
+  const volume = page.locator('.chanui-slider').getByRole('slider', { name: 'Volume' });
   const track = volume.locator('..');
   await track.scrollIntoViewIfNeeded();
   const box = (await track.boundingBox())!;

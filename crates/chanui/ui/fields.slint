@@ -197,6 +197,8 @@ export component TextArea {
 /** Liste déroulante : flèches haut/bas pour changer de valeur, Entrée ou Espace pour ouvrir la liste. */
 export component Select {
     in property <string> label;
+    /** Hides the label from view (already written next to it, as in SettingRow); screen readers keep it. */
+    in property <bool> hide-label;
     in property <[string]> options;
     in-out property <int> current-index;
     out property <string> current-value: root.options[root.current-index];
@@ -224,7 +226,7 @@ export component Select {
     }
 
     FieldFrame {
-        label: root.label;
+        label: root.hide-label ? "" : root.label;
         help: root.help;
         error: root.error;
         box := FieldBox {

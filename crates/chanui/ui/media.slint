@@ -1,0 +1,581 @@
+// Media: player bar, synced lyrics, full screen pictures.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius, ChanBreakpoint } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon } from "common.slint";
+import { Button } from "button.slint";
+import { Pressable } from "navigation.slint";
+
+component RoundButton inherits Pressable {
+    in property <image> icon;
+    in property <string> label;
+    /** On: soft background as well as colour, so the state does not rest on colour alone. */
+    in property <bool> on;
+    in property <bool> toggle;
+    in property <bool> primary;
+    width: ChanSize.touch-min;
+    height: ChanSize.touch-min;
+    radius: self.height / 2;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: root.toggle;
+    accessible-checked: root.toggle && root.on;
+    accessible-action-default => { root.activated(); }
+    Rectangle {
+        border-radius: self.height / 2;
+        background: root.primary ? (root.hovered ? ChanTheme.accent-hover : ChanTheme.accent) : root.on ? ChanTheme.accent-soft : root.hovered ? ChanTheme.active : transparent;
+        animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-scale-x: root.pressed ? ChanMotion.rules-press-scale : 1;
+        transform-scale-y: self.transform-scale-x;
+        animate transform-scale-x { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+        Icon { source: root.icon; size: ChanSize.icon-l; color: root.primary ? ChanTheme.on-accent : root.on ? ChanTheme.accent-text : ChanTheme.text-muted; }
+    }
+}
+
+/** 6 px track in a 24 px grab area. `ratio` goes from 0 to 1. */
+component MediaTrack {
+    in property <string> label;
+    in property <string> value-text;
+    in property <float> ratio;
+    in property <float> step: 0.05;
+    /** `false`: `moved` only fires when the handle is released. */
+    in property <bool> live;
+    out property <bool> dragging: area.pressed;
+    out property <float> dragged;
+    callback moved(ratio: float);
+    property <float> shown: Math.clamp(root.dragging ? root.dragged : root.ratio, 0, 1);
+    property <bool> keyboard;
+    height: 24px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.value-text;
+    accessible-action-increment => { root.moved(Math.min(1, root.ratio + root.step)); }
+    accessible-action-decrement => { root.moved(Math.max(0, root.ratio - root.step)); }
+    Rectangle {
+        height: 6px;
+        border-radius: 3px;
+        background: ChanTheme.active;
+        Rectangle { x: 0; width: parent.width * root.shown; border-radius: 3px; background: ChanTheme.accent; }
+    }
+    Rectangle {
+        x: (parent.width - self.width) * root.shown;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        border-width: 3px;
+        border-color: ChanTheme.surface;
+        background: ChanTheme.accent;
+        FocusRing { shown: root.keyboard && fs.has-focus; radius: 8px; }
+    }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        function follow() {
+            root.dragged = Math.clamp(self.mouse-x / self.width, 0, 1);
+            if root.live { root.moved(root.dragged); }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down { self.follow(); }
+            if event.kind == PointerEventKind.up && !root.live { root.moved(root.dragged); }
+        }
+        moved => { if self.pressed { self.follow(); } }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            // Up and down are left to the parent: a remote control uses them to leave the track.
+            if event.text == Key.RightArrow { root.moved(Math.min(1, root.ratio + root.step)); return accept; }
+            if event.text == Key.LeftArrow { root.moved(Math.max(0, root.ratio - root.step)); return accept; }
+            if event.text == Key.Home { root.moved(0); return accept; }
+            if event.text == Key.End { root.moved(1); return accept; }
+            reject
+        }
+    }
+}
+
+component CoverBox inherits Rectangle {
+    in property <image> cover;
+    in property <length> size;
+    width: root.size;
+    height: root.size;
+    background: ChanTheme.active;
+    clip: true;
+    if root.cover.width == 0: Icon { source: ChanIcons.music; size: ChanSize.icon-l; color: ChanTheme.text-muted; }
+    if root.cover.width > 0: Image { width: 100%; height: 100%; source: root.cover; image-fit: ImageFit.cover; accessible-role: none; }
+}
+
+component TrackText inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <color> color: ChanTheme.text;
+    alignment: center;
+    horizontal-stretch: 1;
+    Text { min-width: 0px; text: root.title; color: root.color; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; overflow: elide; accessible-role: none; }
+    if root.subtitle != "": Text { min-width: 0px; text: root.subtitle; color: ChanTheme.text-muted; font-size: ChanType.small-size; overflow: elide; accessible-role: none; }
+}
+
+global ChanClock {
+    pure function two(n: int) -> string { return (n < 10 ? "0" : "") + n; }
+    /** « m:ss », or « h:mm:ss » from one hour. */
+    pure public function write(time: duration) -> string {
+        let s = Math.max(0, Math.floor(time / 1s));
+        let h = Math.floor(s / 3600);
+        let m = Math.floor(Math.mod(s, 3600) / 60);
+        return h > 0 ? h + ":" + self.two(m) + ":" + self.two(Math.mod(s, 60)) : m + ":" + self.two(Math.mod(s, 60));
+    }
+}
+
+component Clock inherits Text {
+    in property <duration> time;
+    text: ChanClock.write(root.time);
+    min-width: 40px;
+    color: ChanTheme.text-muted;
+    font-family: ChanType.mono-family;
+    font-size: ChanType.mono-size;
+    horizontal-alignment: center;
+    vertical-alignment: center;
+    accessible-role: none;
+}
+
+export enum RepeatMode { off, all, one }
+
+export struct QueueEntry {
+    title: string,
+    subtitle: string,
+    cover: image,
+}
+
+/**
+ * Player fixed at the bottom of a music app. Interface only: the app plays the sound and keeps `playing`, `position`
+ * and `length` up to date. When narrow, only the title, play, next and the progress stay.
+ */
+export component NowPlayingBar inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> cover;
+    in property <bool> playing;
+    in property <duration> position;
+    in property <duration> length;
+    in property <bool> shuffle;
+    in property <RepeatMode> repeat;
+    in property <bool> favourite;
+    /** 0 to 1. */
+    in property <float> volume: 1;
+    in property <bool> lyrics-open;
+    in property <[QueueEntry]> queue;
+    in property <int> queue-index: -1;
+    in property <bool> show-favourite: true;
+    in property <bool> show-lyrics: true;
+    in property <bool> show-queue: true;
+    callback toggle-play();
+    callback previous();
+    callback next();
+    callback seek(position: duration);
+    callback toggle-shuffle();
+    callback repeat-changed(mode: RepeatMode);
+    callback toggle-favourite();
+    callback volume-changed(volume: float);
+    callback toggle-lyrics();
+    callback queue-clicked(index: int);
+
+    property <bool> narrow: root.width < ChanBreakpoint.tablet;
+    property <float> ratio: root.length > 0ms ? root.position / root.length : 0;
+    /** Sides of the wide layout; the middle takes 1.4 times as much. */
+    property <length> side: (root.width - 80px) / 3.4;
+    property <string> time-text: ChanClock.write(root.position) + " / " + ChanClock.write(root.length);
+    /** Volume to restore after a mute. */
+    property <float> audible: 1;
+    min-width: 300px;
+    preferred-width: 1000px;
+    height: root.narrow ? 92px : 88px;
+    horizontal-stretch: 1;
+    vertical-stretch: 0;
+    background: ChanTheme.bar;
+    accessible-role: region;
+    accessible-label: @tr("Now playing");
+
+    function mute() {
+        if root.volume > 0 {
+            root.audible = root.volume;
+            root.volume-changed(0);
+        } else { root.volume-changed(root.audible); }
+    }
+    Rectangle { y: 0; height: 1px; background: ChanTheme.border; }
+
+    if !root.narrow: HorizontalLayout {
+        width: root.width;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 24px;
+        HorizontalLayout {
+            width: root.side;
+            spacing: 12px;
+            VerticalLayout { alignment: center; CoverBox { cover: root.cover; size: 56px; border-radius: ChanRadius.input; } }
+            TrackText { title: root.title; subtitle: root.subtitle; }
+            if root.show-favourite: VerticalLayout {
+                alignment: center;
+                RoundButton { icon: ChanIcons.heart; label: @tr("Favourite"); toggle: true; on: root.favourite; activated => { root.toggle-favourite(); } }
+            }
+        }
+        VerticalLayout {
+            width: root.side * 1.4;
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                spacing: 4px;
+                RoundButton { icon: ChanIcons.shuffle; label: @tr("Shuffle"); toggle: true; on: root.shuffle; activated => { root.toggle-shuffle(); } }
+                RoundButton { icon: ChanIcons.skip-back; label: @tr("Previous track"); activated => { root.previous(); } }
+                RoundButton { icon: root.playing ? ChanIcons.pause : ChanIcons.play; label: root.playing ? @tr("Pause") : @tr("Play"); primary: true; activated => { root.toggle-play(); } }
+                RoundButton { icon: ChanIcons.skip-forward; label: @tr("Next track"); activated => { root.next(); } }
+                RoundButton {
+                    icon: root.repeat == RepeatMode.one ? ChanIcons.repeat-1 : ChanIcons.repeat;
+                    label: root.repeat == RepeatMode.off ? @tr("Repeat: off") : root.repeat == RepeatMode.all ? @tr("Repeat: all") : @tr("Repeat: one track");
+                    on: root.repeat != RepeatMode.off;
+                    activated => { root.repeat-changed(root.repeat == RepeatMode.off ? RepeatMode.all : root.repeat == RepeatMode.all ? RepeatMode.one : RepeatMode.off); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Clock { time: seek-bar.dragging ? seek-bar.dragged * root.length : root.position; }
+                seek-bar := MediaTrack {
+                    horizontal-stretch: 1;
+                    label: @tr("Playback position");
+                    value-text: root.time-text;
+                    ratio: root.ratio;
+                    step: root.length > 0ms ? 5s / root.length : 0;
+                    moved(r) => { root.seek(r * root.length); }
+                }
+                Clock { time: root.length; }
+            }
+        }
+        HorizontalLayout {
+            width: root.side;
+            alignment: end;
+            spacing: 4px;
+            if root.show-lyrics: VerticalLayout { alignment: center; RoundButton { icon: ChanIcons.mic-vocal; label: @tr("Lyrics"); toggle: true; on: root.lyrics-open; activated => { root.toggle-lyrics(); } } }
+            if root.show-queue: VerticalLayout { alignment: center; RoundButton { icon: ChanIcons.list-music; label: @tr("Queue"); on: queue-popup.is-open; activated => { queue-popup.show(); } } }
+            VerticalLayout { alignment: center; RoundButton { icon: root.volume > 0 ? ChanIcons.volume-2 : ChanIcons.volume-x; label: root.volume > 0 ? @tr("Mute") : @tr("Unmute"); activated => { root.mute(); } } }
+            VerticalLayout {
+                alignment: center;
+                MediaTrack { width: 96px; live: true; label: @tr("Volume"); value-text: Math.round(root.volume * 100) + " %"; ratio: root.volume; moved(r) => { root.volume-changed(r); } }
+            }
+        }
+    }
+    if root.narrow: VerticalLayout {
+        width: root.width;
+        padding: 8px;
+        padding-left: 16px;
+        padding-right: 16px;
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout { alignment: center; CoverBox { cover: root.cover; size: 44px; border-radius: ChanRadius.input; } }
+            TrackText { title: root.title; subtitle: root.subtitle; }
+            RoundButton { icon: root.playing ? ChanIcons.pause : ChanIcons.play; label: root.playing ? @tr("Pause") : @tr("Play"); primary: true; activated => { root.toggle-play(); } }
+            RoundButton { icon: ChanIcons.skip-forward; label: @tr("Next track"); activated => { root.next(); } }
+            if root.show-lyrics: RoundButton { icon: ChanIcons.mic-vocal; label: @tr("Lyrics"); toggle: true; on: root.lyrics-open; activated => { root.toggle-lyrics(); } }
+            if root.show-queue: RoundButton { icon: ChanIcons.list-music; label: @tr("Queue"); on: queue-popup.is-open; activated => { queue-popup.show(); } }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Clock { time: root.position; }
+            MediaTrack { horizontal-stretch: 1; label: @tr("Playback position"); value-text: root.time-text; ratio: root.ratio; step: root.length > 0ms ? 5s / root.length : 0; moved(r) => { root.seek(r * root.length); } }
+            Clock { time: root.length; }
+        }
+    }
+
+    queue-popup := PopupWindow {
+        property <length> list-height: Math.min(6, Math.max(1, root.queue.length)) * 56px;
+        x: root.width - self.width - 16px;
+        y: -self.height - 8px;
+        width: Math.min(360px, root.width - 32px);
+        height: self.list-height + 60px;
+        close-policy: close-on-click-outside;
+        init => { queue-fs.focus(); }
+        queue-fs := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape { queue-popup.close(); return accept; }
+                reject
+            }
+            Rectangle {
+                border-radius: ChanRadius.card;
+                border-width: 1px;
+                border-color: ChanTheme.border;
+                background: ChanTheme.surface;
+                drop-shadow-offset-y: ChanTheme.shadow-popover-y;
+                drop-shadow-blur: ChanTheme.shadow-popover-blur;
+                drop-shadow-color: ChanTheme.shadow-popover-color;
+                VerticalLayout {
+                    padding: 8px;
+                    HorizontalLayout {
+                        height: ChanSize.touch-min;
+                        padding-left: 8px;
+                        Text { horizontal-stretch: 1; text: @tr("Queue"); color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; vertical-alignment: center; }
+                        RoundButton { icon: ChanIcons.x; label: @tr("Close"); activated => { queue-popup.close(); } }
+                    }
+                    Rectangle {
+                        height: queue-popup.list-height;
+                        clip: true;
+                        if root.queue.length == 0: Text { text: @tr("The queue is empty"); color: ChanTheme.text-muted; font-size: ChanType.small-size; }
+                        Flickable {
+                            content-height: tracks.preferred-height;
+                            init => { self.content-y = Math.max(queue-popup.list-height - tracks.preferred-height, Math.min(0px, -(root.queue-index - 2) * 56px)); }
+                            tracks := VerticalLayout {
+                                alignment: start;
+                                accessible-role: AccessibleRole.list;
+                                accessible-label: @tr("Queue");
+                                for track[i] in root.queue: entry := Pressable {
+                                    height: 56px;
+                                    radius: ChanRadius.input;
+                                    accessible-role: list-item;
+                                    accessible-label: track.title + ", " + track.subtitle;
+                                    accessible-item-selected: i == root.queue-index;
+                                    accessible-action-default => { root.queue-clicked(i); }
+                                    activated => { root.queue-clicked(i); }
+                                    Rectangle {
+                                        border-radius: ChanRadius.input;
+                                        background: i == root.queue-index ? ChanTheme.accent-soft : entry.hovered ? ChanTheme.active : transparent;
+                                        HorizontalLayout {
+                                            padding: 8px;
+                                            spacing: 12px;
+                                            CoverBox { cover: track.cover; size: 40px; border-radius: ChanRadius.field; }
+                                            TrackText { title: track.title; subtitle: track.subtitle; color: i == root.queue-index ? ChanTheme.accent-text : ChanTheme.text; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export struct LyricEntry {
+    time: duration,
+    text: string,
+}
+
+/** Lyrics that follow the song. `synced: false` shows them as plain text. Rust apps read LRC with `chanui::media::parse_lrc`. */
+export component Lyrics {
+    in property <[LyricEntry]> lines;
+    in property <duration> position;
+    in property <bool> synced: true;
+    /** Click on a line. */
+    callback seek(position: duration);
+    /** Follows the song until the reader scrolls away. */
+    property <bool> following: true;
+    property <length> current-y;
+    property <length> current-height;
+    min-height: 160px;
+    preferred-height: 300px;
+    horizontal-stretch: 1;
+    vertical-stretch: 1;
+    accessible-role: region;
+    accessible-label: @tr("Lyrics");
+
+    function follow() {
+        if root.following && root.synced {
+            flick.content-y = Math.min(0px, (root.height - root.current-height) / 2 - root.current-y);
+        }
+    }
+    if root.lines.length == 0: Text { text: @tr("No lyrics for this track"); color: ChanTheme.text-muted; font-size: ChanType.body-size; }
+    flick := Flickable {
+        content-height: column.preferred-height;
+        flicked => { root.following = false; }
+        animate content-y { duration: root.following ? ChanMotion.duration-slow : 0ms; easing: ChanMotion.easing-soft; }
+        column := VerticalLayout {
+            width: flick.width;
+            alignment: start;
+            // Lets the first and last lines reach the middle.
+            padding-top: root.synced ? root.height * 0.4 : 16px;
+            padding-bottom: self.padding-top;
+            padding-left: 16px;
+            padding-right: 16px;
+            for line[i] in root.lines: item := Pressable {
+                property <bool> active: root.synced && line.time <= root.position && (i == root.lines.length - 1 || root.lines[i + 1].time > root.position);
+                enabled: root.synced && line.text != "";
+                radius: ChanRadius.input;
+                accessible-role: button;
+                accessible-enabled: self.enabled;
+                accessible-label: line.text;
+                accessible-item-selected: self.active;
+                accessible-action-default => { self.activated(); }
+                activated => { root.following = true; root.seek(line.time); }
+                function center() {
+                    if self.active {
+                        root.current-y = self.y;
+                        root.current-height = self.height;
+                        root.follow();
+                    }
+                }
+                changed active => { self.center(); }
+                changed y => { self.center(); }
+                init => { self.center(); }
+                Rectangle {
+                    border-radius: ChanRadius.input;
+                    background: item.hovered && item.enabled ? ChanTheme.active : transparent;
+                }
+                VerticalLayout {
+                    padding: 6px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    Text {
+                        text: line.text;
+                        wrap: word-wrap;
+                        color: !root.synced ? ChanTheme.text : item.active ? ChanTheme.accent-text : ChanTheme.text-muted;
+                        animate color { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+                        font-size: root.synced ? ChanType.title3-size : ChanType.body-size;
+                        font-weight: root.synced ? ChanType.title3-weight : ChanType.body-weight;
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+    }
+    if root.synced && !root.following: Button {
+        y: root.height - self.height - 12px;
+        text: @tr("Back to the current line");
+        size: s;
+        variant: secondary;
+        clicked => { root.following = true; root.follow(); }
+    }
+}
+
+export struct LightboxImage {
+    source: image,
+    /** Describes the picture, for screen readers. */
+    alt: string,
+    caption: string,
+}
+
+/** Full window pictures. Direct child of the window; `open(index)`. Arrows, + and -, wheel, drag, Escape. */
+export component Lightbox {
+    in property <[LightboxImage]> images;
+    in-out property <int> current-index;
+    callback closed();
+    width: 100%;
+    height: 100%;
+    property <float> zoom: 1;
+    property <length> pan-x;
+    property <length> pan-y;
+    property <length> stage-width: root.width;
+    property <length> stage-height: root.height - 60px - (root.images[root.current-index].caption != "" ? 48px : 0px);
+    public function open(index: int) {
+        root.current-index = index;
+        root.reset();
+        popup.show();
+    }
+    public function close() {
+        popup.close();
+        root.closed();
+    }
+    function reset() {
+        root.zoom = 1;
+        root.pan-x = 0;
+        root.pan-y = 0;
+    }
+    function go(step: int) {
+        if root.current-index + step >= 0 && root.current-index + step < root.images.length {
+            root.current-index += step;
+            root.reset();
+        }
+    }
+    function hold(x: length, y: length) {
+        let max-x = root.stage-width * (root.zoom - 1) / 2;
+        let max-y = root.stage-height * (root.zoom - 1) / 2;
+        root.pan-x = Math.clamp(x, -max-x, max-x);
+        root.pan-y = Math.clamp(y, -max-y, max-y);
+    }
+    // The point (x, y), measured from the centre of the picture area, stays in place.
+    function zoom-to(value: float, x: length, y: length) {
+        let next = Math.clamp(value, 1, 5);
+        let k = next / root.zoom;
+        root.zoom = next;
+        root.hold(x - (x - root.pan-x) * k, y - (y - root.pan-y) * k);
+    }
+
+    popup := PopupWindow {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        close-policy: no-auto-close;
+        init => { fs.focus(); }
+        fs := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape { root.close(); return accept; }
+                if root.zoom > 1 {
+                    if event.text == Key.LeftArrow { root.hold(root.pan-x + 60px, root.pan-y); return accept; }
+                    if event.text == Key.RightArrow { root.hold(root.pan-x - 60px, root.pan-y); return accept; }
+                    if event.text == Key.UpArrow { root.hold(root.pan-x, root.pan-y + 60px); return accept; }
+                    if event.text == Key.DownArrow { root.hold(root.pan-x, root.pan-y - 60px); return accept; }
+                }
+                if event.text == Key.LeftArrow { root.go(-1); return accept; }
+                if event.text == Key.RightArrow { root.go(1); return accept; }
+                if event.text == "+" || event.text == "=" { root.zoom-to(root.zoom * 1.5, 0px, 0px); return accept; }
+                if event.text == "-" { root.zoom-to(root.zoom / 1.5, 0px, 0px); return accept; }
+                if event.text == "0" { root.reset(); return accept; }
+                reject
+            }
+            Rectangle {
+                background: ChanTheme.background;
+                VerticalLayout {
+                    HorizontalLayout {
+                        height: 60px;
+                        padding: 8px;
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        spacing: 4px;
+                        Text { horizontal-stretch: 1; text: root.images.length > 1 ? @tr("{} of {}", root.current-index + 1, root.images.length) : ""; color: ChanTheme.text-muted; font-size: ChanType.label-size; font-weight: ChanType.label-weight; vertical-alignment: center; }
+                        Button { icon: ChanIcons.zoom-out; label: @tr("Zoom out"); variant: ghost; enabled: root.zoom > 1; clicked => { root.zoom-to(root.zoom / 1.5, 0px, 0px); } }
+                        Button { icon: ChanIcons.zoom-in; label: @tr("Zoom in"); variant: ghost; enabled: root.zoom < 5; clicked => { root.zoom-to(root.zoom * 1.5, 0px, 0px); } }
+                        Button { icon: ChanIcons.x; label: @tr("Close"); variant: ghost; clicked => { root.close(); } }
+                    }
+                    Rectangle {
+                        height: root.stage-height;
+                        clip: true;
+                        Image {
+                            x: (parent.width - self.width) / 2 + root.pan-x;
+                            y: (parent.height - self.height) / 2 + root.pan-y;
+                            width: root.stage-width * root.zoom;
+                            height: root.stage-height * root.zoom;
+                            source: root.images[root.current-index].source;
+                            image-fit: contain;
+                            accessible-role: image;
+                            accessible-label: root.images[root.current-index].alt;
+                        }
+                        stage := TouchArea {
+                            property <length> from-x;
+                            property <length> from-y;
+                            mouse-cursor: root.zoom > 1 ? grab : default;
+                            pointer-event(event) => {
+                                if event.kind == PointerEventKind.down { self.from-x = root.pan-x; self.from-y = root.pan-y; }
+                            }
+                            moved => { root.hold(self.from-x + self.mouse-x - self.pressed-x, self.from-y + self.mouse-y - self.pressed-y); }
+                            double-clicked => {
+                                if root.zoom > 1 { root.reset(); }
+                                else { root.zoom-to(2.5, self.mouse-x - self.width / 2, self.mouse-y - self.height / 2); }
+                            }
+                            scroll-event(event) => {
+                                root.zoom-to(root.zoom * Math.pow(1.0025, event.delta-y / 1px), self.mouse-x - self.width / 2, self.mouse-y - self.height / 2);
+                                accept
+                            }
+                        }
+                        if root.images.length > 1: Button { x: 16px; icon: ChanIcons.chevron-left; label: @tr("Previous image"); variant: secondary; enabled: root.current-index > 0; clicked => { root.go(-1); } }
+                        if root.images.length > 1: Button { x: parent.width - self.width - 16px; icon: ChanIcons.chevron-right; label: @tr("Next image"); variant: secondary; enabled: root.current-index < root.images.length - 1; clicked => { root.go(1); } }
+                    }
+                    if root.images[root.current-index].caption != "": Text {
+                        height: 48px;
+                        text: root.images[root.current-index].caption;
+                        color: ChanTheme.text-muted;
+                        font-size: ChanType.label-size;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+}

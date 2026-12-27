@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Pause, Play, Volume2, VolumeX } from '@lucide/svelte';
   import { t } from '../i18n';
+  import { clock } from '../media';
 
   type Props = {
     src: string;
@@ -15,10 +16,6 @@
   let length = $state(0);
   let muted = $state(false);
 
-  const clock = (s: number) => {
-    const v = Number.isFinite(s) ? Math.floor(s) : 0;
-    return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
-  };
   const pct = $derived(length ? (time / length) * 100 : 0);
 </script>
 
@@ -33,7 +30,7 @@
       <span class="time" aria-hidden="true">{clock(time)} / {clock(length)}</span>
     </div>
     {#if subtitle}<span class="sub">{subtitle}</span>{/if}
-    <input type="range" min="0" max={length || 0} step="0.1" bind:value={time} aria-label={t('seek')}
+    <input class="chanui-range" type="range" min="0" max={length || 0} step="0.1" bind:value={time} aria-label={t('seek')}
       aria-valuetext="{clock(time)} / {clock(length)}" style:--pct="{pct}%" />
   </div>
   <button type="button" class="mute" aria-label={muted ? t('unmute') : t('mute')} aria-pressed={muted}
@@ -118,50 +115,5 @@
   .sub {
     font: var(--chanui-typography-small);
     color: var(--chanui-color-text-muted);
-  }
-  /* Piste : partie lue en accent, le reste en fond actif ; zone de prise de 24 px pour une piste de 6 px. */
-  input[type='range'] {
-    appearance: none;
-    width: 100%;
-    height: 24px;
-    margin: 0;
-    background: transparent;
-    cursor: pointer;
-  }
-  input[type='range']::-webkit-slider-runnable-track {
-    height: 6px;
-    border-radius: var(--chanui-radius-pill);
-    background: linear-gradient(to right, var(--chanui-color-accent) var(--pct), var(--chanui-color-active) var(--pct));
-  }
-  input[type='range']::-moz-range-track {
-    height: 6px;
-    border-radius: var(--chanui-radius-pill);
-    background: linear-gradient(to right, var(--chanui-color-accent) var(--pct), var(--chanui-color-active) var(--pct));
-  }
-  input[type='range']::-webkit-slider-thumb {
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    margin-top: -5px;
-    border: 3px solid var(--chanui-color-surface);
-    border-radius: 50%;
-    background: var(--chanui-color-accent);
-    box-shadow: var(--chanui-shadow-card);
-  }
-  input[type='range']::-moz-range-thumb {
-    width: 10px;
-    height: 10px;
-    border: 3px solid var(--chanui-color-surface);
-    border-radius: 50%;
-    background: var(--chanui-color-accent);
-  }
-  input[type='range']:focus-visible {
-    outline: none;
-  }
-  input[type='range']:focus-visible::-webkit-slider-thumb {
-    box-shadow: var(--chanui-focus-ring);
-  }
-  input[type='range']:focus-visible::-moz-range-thumb {
-    box-shadow: var(--chanui-focus-ring);
   }
 </style>

@@ -6,7 +6,8 @@ export component FocusRing {
     in property <bool> shown;
     in property <length> radius;
     property <length> offset: ChanSize.focus-ring-gap + ChanSize.focus-ring-width;
-    // Sans taille explicite, le composant couvre son parent.
+    width: 100%;
+    height: 100%;
     Rectangle {
         x: -root.offset;
         y: -root.offset;

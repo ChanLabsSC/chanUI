@@ -11,7 +11,7 @@ ChanUI ships the same components, design tokens and motion in two places:
 
 Both are generated from one file, [`tokens/tokens.json`](tokens/tokens.json), so a colour, a radius or a duration changed there lands everywhere at once. The visual theme is called *Douceur*: soft colours, rounded shapes, Nunito type.
 
-- 51 components: buttons, fields, toasts, navigation, data views, date and time inputs, status pages, mobile patterns.
+- 63 components: buttons, fields, toasts, navigation, data views, date and time inputs, media libraries and player, forms and settings, status pages, mobile patterns.
 - Accessible by default: real elements, visible focus ring, 4.5:1 contrast, 44 px targets, keyboard everywhere.
 - Calm motion: durations and curves from the tokens, no bounce, reduced motion respected.
 - Fully self-hosted: fonts and icons ship with the kit, nothing comes from a CDN.
@@ -65,6 +65,27 @@ setMessages(fr);
 ```
 
 For another language, pass an object with the same keys as `en` (see [`src/lib/i18n/en.ts`](packages/chanui-web/src/lib/i18n/en.ts)).
+
+**Confirmation.** Place `<ConfirmDialog />` once near the root, then ask from anywhere:
+
+```ts
+import { confirm } from '@chanlabs/chanui';
+if (await confirm({ title: 'Delete the library?', confirmLabel: 'Delete', danger: true, requiredText: 'library' })) remove();
+```
+
+**Accent from a cover.** The colour is darkened or lightened until it reads at 4.5:1 in both themes. A cover from another domain must be served with CORS headers; otherwise the result is `null` and the theme's accent stays.
+
+```ts
+import { accentFromImage, applyAccent } from '@chanlabs/chanui';
+applyAccent(await accentFromImage(coverUrl)); // applyAccent(null) goes back
+```
+
+**Remote control and gamepad.** Arrows and the D-pad move the focus to the nearest element in that direction; Enter or A activates, B goes back. Buttons placed on a `MediaCard` are skipped: put these actions on the detail page too.
+
+```ts
+import { startSpatialNavigation } from '@chanlabs/chanui';
+const stop = startSpatialNavigation({ onback: () => history.back() });
+```
 
 ## Native (Slint)
 
@@ -170,7 +191,12 @@ In every language, the theme global is the same: set `ChanTheme.dark` from your 
 - Files: the drop zone opens on click or keyboard; Slint 1.19 does not receive files dragged from the system yet.
 - Audio player: interface only; the app plays the sound.
 - QR code: the app provides the code path (`qr-path`); any QR encoder for your language is enough.
-- The `chanui::data` helpers (diff, trend line, tree) exist in Rust only; in other languages, compute these values yourself or use the web kit’s `data.ts` as a reference.
+- `Combobox`: the app filters the options when `search` fires (`chanui::media::search_key` ignores accents in Rust).
+- `Lyrics`: `chanui::media::parse_lrc` reads LRC files in Rust.
+- Accent from a cover: give the result of `chanui::accent::dominant` then `readable` to `ChanTheme.custom-accent`, and compute it again when the theme changes.
+- Remote control: Slint does not know where elements are on screen, so in `RemoteScope` down and right go to the next element, up and left to the previous one; `MediaGrid` moves in two dimensions. Connect `move-focus` to `chanui::remote::move_focus`.
+- Gamepad: ChanUI does not read it. Use a crate such as `gilrs` and pass each button to `chanui::remote::press`.
+- The `chanui::data`, `accent`, `media` and `remote` helpers (diff, trend line, tree, colours, lyrics) exist in Rust only; in other languages, compute these values yourself or use the web kit’s `data.ts` as a reference.
 
 ### Slint licence
 
@@ -189,6 +215,9 @@ The same names on web and native, unless noted.
 | Interactive | `Accordion`, `ChatBubble`, `DropZone`, `AudioPlayer` |
 | Data | `LogViewer`, `StatCard`, `Gauge`, `FileTree`, `DiffViewer` |
 | Advanced input | `DatePicker` (day or range), `TimeField`, `Stepper`, `Slider` (single, range, steps), `TagInput`, `SortableList` |
+| Library | `MediaCard`, `Combobox` (search in long lists), `FilterChips`, `VirtualList` (web: list or grid) / `VirtualList` and `MediaGrid` (native) |
+| Structure | `AppShell` (sidebar, or bottom tabs when narrow), `Form`, `ConfirmDialog` (+ `confirm()` web), `SettingGroup`, `SettingRow` |
+| Media | `NowPlayingBar`, `Lyrics`, `Lightbox` |
 | Pages and mobile | `StatusPage` (404, 500, session expired, access denied, no VPN), `WelcomeScreen`, `ContextMenu`, `BottomTabs`, `BottomSheet`, `Tour`, `QrPairing` |
 
 When in doubt about a component's properties, the gallery and the component's source file are the reference. Moving an existing app over? See [docs/adapting-an-app.md](docs/adapting-an-app.md).

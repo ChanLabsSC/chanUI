@@ -87,3 +87,65 @@ describe('cssTime', () => {
     expect(cssTime('--absente')).toBe(0);
   });
 });
+
+import tokens from '../../../tokens/tokens.json';
+import { backgrounds, contrast, dominantColor, readableAccent, type Rgb } from '../src/lib/accent';
+import { clock, currentLine, parseLrc, visibleRows } from '../src/lib/media';
+import { nearest } from '../src/lib/spatial';
+
+describe('lyrics', () => {
+  it('reads LRC tags, repeated lines and the offset', () => {
+    const lines = parseLrc('[ar:Someone]\n[offset:500]\n[00:02.50][01:00]Chorus\n[00:10]Verse');
+    expect(lines).toEqual([{ time: 2, text: 'Chorus' }, { time: 9.5, text: 'Verse' }, { time: 59.5, text: 'Chorus' }]);
+    expect([0, 2, 9.4, 100].map((p) => currentLine(lines, p))).toEqual([-1, 0, 0, 2]);
+    expect(parseLrc('Just\ntext')).toEqual([{ text: 'Just' }, { text: 'text' }]);
+  });
+  it('writes the clock', () => {
+    expect([0, 65, 3725, NaN].map(clock)).toEqual(['0:00', '1:05', '1:02:05', '0:00']);
+  });
+});
+
+describe('visibleRows', () => {
+  it('stays inside the list', () => {
+    expect(visibleRows(0, 100, 50, 1000, 1)).toEqual([0, 3]);
+    expect(visibleRows(5000, 100, 50, 1000, 1)).toEqual([99, 103]);
+    // Scrolled past a list that just got shorter.
+    expect(visibleRows(5000, 100, 50, 4, 1)).toEqual([2, 4]);
+    expect(visibleRows(0, 100, 50, 0)).toEqual([0, 0]);
+  });
+});
+
+describe('accent', () => {
+  it('uses the backgrounds of the tokens', () => {
+    const hex = (c: Rgb) => '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const text = JSON.stringify(tokens).toUpperCase();
+    expect(text).toContain(hex(backgrounds.light));
+    expect(text).toContain(hex(backgrounds.dark));
+  });
+  it('finds the vivid colour and ignores greys', () => {
+    const px = (c: number[], n: number) => Array.from({ length: n }, () => [...c, 255]).flat();
+    const [r, g, b] = dominantColor([...px([128, 128, 128], 90), ...px([200, 30, 40], 10)])!;
+    expect([r, g, b]).toEqual([200, 30, 40]);
+    expect(dominantColor(px([90, 90, 90], 50))).toBeNull();
+    expect(dominantColor([])).toBeNull();
+  });
+  it('is readable in both themes for any hue', () => {
+    const colors: Rgb[] = [[255, 255, 0], [0, 0, 80], [255, 0, 0], [0, 255, 180], [250, 250, 250], [5, 5, 5]];
+    for (const c of colors) {
+      expect(contrast(readableAccent(c, 'light'), [255, 255, 255])).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(readableAccent(c, 'light'), backgrounds.light)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(readableAccent(c, 'dark'), backgrounds.dark)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
+
+describe('nearest', () => {
+  const box = (x: number, y: number) => ({ left: x, top: y, right: x + 10, bottom: y + 10 });
+  it('prefers the aligned neighbour and never goes backwards', () => {
+    const all = [box(20, 0), box(0, 20), box(20, 20), box(60, 0)];
+    expect(nearest(box(0, 0), all, 'right')).toBe(0);
+    expect(nearest(box(0, 0), all, 'down')).toBe(1);
+    expect(nearest(box(0, 0), all, 'left')).toBe(-1);
+    expect(nearest(box(60, 0), all, 'left')).toBe(0);
+  });
+});
