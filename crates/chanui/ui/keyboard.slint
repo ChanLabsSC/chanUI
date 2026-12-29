@@ -1,0 +1,225 @@
+// On-screen keyboard, for a remote, a gamepad or a touch screen.
+import { ChanTheme, ChanSize, ChanSpace, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon } from "common.slint";
+
+export enum KeyboardLayout { text, digits }
+
+enum KeyKind { plain, action, submit }
+
+/**
+ * Slint cannot cut a text: connect `without-last` once, in Rust to `chanui::text::without_last`.
+ * Until then, the backspace key empties the text.
+ */
+export global ChanKeyboard {
+    pure callback without-last(text: string) -> string;
+    without-last(text) => { return ""; }
+}
+
+component KeyCap {
+    in property <string> text;
+    in property <image> icon;
+    /** Read by screen readers instead of `text`. */
+    in property <string> label;
+    in property <KeyKind> kind;
+    in property <bool> ring;
+    callback clicked();
+    height: ChanSize.touch-min;
+    property <bool> filled: root.kind == KeyKind.submit;
+    accessible-role: button;
+    accessible-label: root.label != "" ? root.label : root.text;
+    accessible-action-default => { root.clicked(); }
+    Rectangle {
+        border-radius: ChanRadius.field;
+        border-width: root.kind == KeyKind.plain ? 1px : 0;
+        border-color: ChanTheme.border-strong;
+        background: root.filled ? (area.pressed ? ChanTheme.accent-hover.darker(12%) : area.has-hover ? ChanTheme.accent-hover : ChanTheme.accent)
+            : area.pressed ? ChanTheme.active.mix(ChanTheme.text, 0.88)
+            : area.has-hover || root.kind == KeyKind.action ? ChanTheme.active : ChanTheme.surface;
+        animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+        if root.icon.width > 0: Icon { source: root.icon; size: ChanSize.icon-l; color: root.filled ? ChanTheme.on-accent : ChanTheme.text; }
+        if root.icon.width <= 0: Text {
+            text: root.text;
+            color: root.filled ? ChanTheme.on-accent : ChanTheme.text;
+            font-size: ChanType.body-bold-size;
+            font-weight: ChanType.body-bold-weight;
+            accessible-role: none;
+        }
+    }
+    FocusRing { shown: root.ring; radius: ChanRadius.field; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+/** Types at the end of `text`. Bind the same property to the field that shows it. */
+export component OnScreenKeyboard {
+    in-out property <string> text;
+    /** `digits`: ten digits only, e.g. for a PIN. */
+    in property <KeyboardLayout> layout: KeyboardLayout.text;
+    /** 0: no limit. */
+    in property <int> max-length;
+    in property <string> label: @tr("On-screen keyboard");
+    in property <string> submit-label: @tr("OK");
+    // The translation picks the order of the letters: "qwerty" or "azerty".
+    in property <bool> azerty: @tr("qwerty") == "azerty";
+    callback submitted(text: string);
+    callback edited(text: string);
+
+    property <bool> digits: root.layout == KeyboardLayout.digits;
+    property <bool> shift;
+    property <bool> symbols;
+    // Focused key, by the place of its first column: a wide key covers several.
+    property <int> focus-row;
+    property <int> focus-column;
+    property <bool> keyboard-focus;
+    property <int> columns: root.digits ? 3 : 10;
+    property <int> last-row: root.digits ? 3 : 4;
+    property <length> gap: ChanSpace.space-8;
+    property <length> cell: (root.width - (root.columns - 1) * root.gap) / root.columns;
+    property <length> step-x: root.cell + root.gap;
+    property <length> step-y: ChanSize.touch-min + root.gap;
+
+    // With "." and "@" on the last row, every ASCII symbol a password may need.
+    property <[[string]]> rows: root.digits ? [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]]
+        : root.symbols ? [
+            ["!", "?", "\"", "'", ",", ";", ":", "(", ")", "&"],
+            ["#", "$", "%", "*", "+", "-", "=", "/", "\\", "_"],
+            ["<", ">", "[", "]", "\{", "}", "^", "~", "`", "|"],
+        ] : root.azerty ? [
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+            ["a", "z", "e", "r", "t", "y", "u", "i", "o", "p"],
+            ["q", "s", "d", "f", "g", "h", "j", "k", "l", "m"],
+        ] : [
+            ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
+            ["q", "w", "e", "r", "t", "y", "u", "i", "o", "p"],
+            ["a", "s", "d", "f", "g", "h", "j", "k", "l", "-"],
+        ];
+    property <[string]> short-row: root.digits ? []
+        : root.symbols ? ["é", "è", "ê", "à", "ç", "ù", "ô"]
+        : root.azerty ? ["w", "x", "c", "v", "b", "n", "'"] : ["z", "x", "c", "v", "b", "n", "m"];
+
+    horizontal-stretch: 1;
+    min-width: root.digits ? 160px : 320px;
+    preferred-width: self.max-width;
+    max-width: ChanSize.touch-min * (root.digits ? 6 : 15);
+    height: (root.last-row + 1) * root.step-y - root.gap;
+    forward-focus: fs;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+
+    changed layout => { root.focus-row = 0; root.focus-column = 0; }
+
+    pure function shown(key: string) -> string {
+        return root.shift ? key.to-uppercase() : key;
+    }
+    function type(key: string) {
+        if root.max-length <= 0 || root.text.character-count < root.max-length {
+            root.text += root.shown(key);
+            root.edited(root.text);
+        }
+        root.shift = false;
+    }
+    function erase() {
+        root.text = ChanKeyboard.without-last(root.text);
+        root.edited(root.text);
+    }
+    pure function start(row: int, column: int) -> int {
+        if root.digits || row < 3 { return column; }
+        if row == 3 { return Math.min(column, 8); }
+        return column < 2 ? 0 : column == 2 ? 2 : column < 7 ? 3 : column == 7 ? 7 : 8;
+    }
+    pure function span(row: int, start: int) -> int {
+        if root.digits || row < 3 { return 1; }
+        if row == 3 { return start == 8 ? 2 : 1; }
+        return start == 3 ? 4 : start == 2 || start == 7 ? 1 : 2;
+    }
+    pure function ringed(row: int, start: int) -> bool {
+        return root.keyboard-focus && fs.has-focus && root.focus-row == row && root.start(root.focus-row, root.focus-column) == start;
+    }
+    /** Presses the key at this place, for a click and for the OK button alike. */
+    function press(row: int, column: int) {
+        root.focus-row = row;
+        root.focus-column = column;
+        if row < 3 { root.type(root.rows[row][column]); return; }
+        if root.digits {
+            if column == 0 { root.erase(); } else if column == 1 { root.type("0"); } else { root.submitted(root.text); }
+            return;
+        }
+        if row == 3 {
+            if column == 0 { root.shift = !root.shift; } else if column >= 8 { root.erase(); } else { root.type(root.short-row[column - 1]); }
+            return;
+        }
+        if column < 2 { root.symbols = !root.symbols; }
+        else if column == 2 { root.type("@"); }
+        else if column < 7 { root.type(" "); }
+        else if column == 7 { root.type("."); }
+        else { root.submitted(root.text); }
+    }
+
+    for keys[r] in root.rows: Rectangle {
+        y: r * root.step-y;
+        height: ChanSize.touch-min;
+        for key[c] in keys: KeyCap {
+            x: c * root.step-x;
+            width: root.cell;
+            text: root.shown(key);
+            ring: root.ringed(r, c);
+            clicked => { root.press(r, c); }
+        }
+    }
+    if root.digits: Rectangle {
+        y: 3 * root.step-y;
+        height: ChanSize.touch-min;
+        KeyCap { x: 0; width: root.cell; icon: ChanIcons.delete; label: @tr("Backspace"); kind: action; ring: root.ringed(3, 0); clicked => { root.press(3, 0); } }
+        KeyCap { x: root.step-x; width: root.cell; text: "0"; ring: root.ringed(3, 1); clicked => { root.press(3, 1); } }
+        KeyCap { x: 2 * root.step-x; width: root.cell; text: root.submit-label; kind: submit; ring: root.ringed(3, 2); clicked => { root.press(3, 2); } }
+    }
+    if !root.digits: Rectangle {
+        y: 3 * root.step-y;
+        height: ChanSize.touch-min;
+        KeyCap {
+            x: 0;
+            width: root.cell;
+            icon: ChanIcons.arrow-big-up;
+            label: @tr("Shift");
+            kind: root.shift ? KeyKind.submit : KeyKind.action;
+            accessible-checkable: true;
+            accessible-checked: root.shift;
+            ring: root.ringed(3, 0);
+            clicked => { root.press(3, 0); }
+        }
+        for key[c] in root.short-row: KeyCap {
+            x: (c + 1) * root.step-x;
+            width: root.cell;
+            text: root.shown(key);
+            ring: root.ringed(3, c + 1);
+            clicked => { root.press(3, c + 1); }
+        }
+        KeyCap { x: 8 * root.step-x; width: 2 * root.cell + root.gap; icon: ChanIcons.delete; label: @tr("Backspace"); kind: action; ring: root.ringed(3, 8); clicked => { root.press(3, 8); } }
+    }
+    if !root.digits: Rectangle {
+        y: 4 * root.step-y;
+        height: ChanSize.touch-min;
+        KeyCap { x: 0; width: 2 * root.cell + root.gap; text: root.symbols ? "abc" : "#?é"; label: root.symbols ? @tr("Letters") : @tr("Symbols and accents"); kind: action; ring: root.ringed(4, 0); clicked => { root.press(4, 0); } }
+        KeyCap { x: 2 * root.step-x; width: root.cell; text: "@"; ring: root.ringed(4, 2); clicked => { root.press(4, 2); } }
+        KeyCap { x: 3 * root.step-x; width: 4 * root.cell + 3 * root.gap; text: @tr("Space"); ring: root.ringed(4, 3); clicked => { root.press(4, 3); } }
+        KeyCap { x: 7 * root.step-x; width: root.cell; text: "."; ring: root.ringed(4, 7); clicked => { root.press(4, 7); } }
+        KeyCap { x: 8 * root.step-x; width: 2 * root.cell + root.gap; text: root.submit-label; kind: submit; ring: root.ringed(4, 8); clicked => { root.press(4, 8); } }
+    }
+
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.press(root.focus-row, root.start(root.focus-row, root.focus-column)); return accept; }
+            // At an edge the arrow is rejected: `RemoteScope` goes on from there.
+            if event.text == Key.UpArrow && root.focus-row > 0 { root.focus-row -= 1; return accept; }
+            if event.text == Key.DownArrow && root.focus-row < root.last-row { root.focus-row += 1; return accept; }
+            if event.text == Key.LeftArrow && root.start(root.focus-row, root.focus-column) > 0 { root.focus-column = root.start(root.focus-row, root.focus-column) - 1; return accept; }
+            if event.text == Key.RightArrow && root.start(root.focus-row, root.focus-column) + root.span(root.focus-row, root.start(root.focus-row, root.focus-column)) < root.columns {
+                root.focus-column = root.start(root.focus-row, root.focus-column) + root.span(root.focus-row, root.start(root.focus-row, root.focus-column));
+                return accept;
+            }
+            reject
+        }
+    }
+}

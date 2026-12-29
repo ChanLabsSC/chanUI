@@ -22,7 +22,10 @@ describe('visiblePages', () => {
   });
 });
 
-import { diffLines, gaugeLevel, sparkPath } from '../src/lib/data';
+import { axisTicks, diffLines, gaugeLevel, heatWeeks, sortRows, sparkPath } from '../src/lib/data';
+import { highlight } from '../src/lib/code';
+import { letterOf, withoutLast } from '../src/lib/text';
+import { dismiss, notifications, toastUndo, toasts } from '../src/lib/toasts.svelte';
 
 describe('gaugeLevel', () => {
   it('applique les seuils 70 et 90', () => {
@@ -90,7 +93,7 @@ describe('cssTime', () => {
 
 import tokens from '../../../tokens/tokens.json';
 import { backgrounds, contrast, dominantColor, readableAccent, type Rgb } from '../src/lib/accent';
-import { clock, currentLine, parseLrc, visibleRows } from '../src/lib/media';
+import { clock, currentLine, parseLrc, peaksFrom, visibleRows } from '../src/lib/media';
 import { nearest } from '../src/lib/spatial';
 
 describe('lyrics', () => {
@@ -147,5 +150,87 @@ describe('nearest', () => {
     expect(nearest(box(0, 0), all, 'down')).toBe(1);
     expect(nearest(box(0, 0), all, 'left')).toBe(-1);
     expect(nearest(box(60, 0), all, 'left')).toBe(0);
+  });
+});
+
+describe('sortRows', () => {
+  const sorted = (values: unknown[], descending = false) => sortRows(values, (v) => v, descending, 'en');
+  it('sorts numbers by size and text as in a dictionary', () => {
+    expect(sorted([10, 9, 100])).toEqual([9, 10, 100]);
+    expect(sorted(['v10', 'v9', 'Éloïse', 'zebra'])).toEqual(['Éloïse', 'v9', 'v10', 'zebra']);
+  });
+  it('keeps empty values last in both directions', () => {
+    expect(sorted([null, 2, '', 1])).toEqual([1, 2, null, '']);
+    expect(sorted([null, 2, 1], true)).toEqual([2, 1, null]);
+  });
+});
+
+describe('axisTicks', () => {
+  it('gives round marks that cover the highest value', () => {
+    expect(axisTicks(94)).toEqual([0, 20, 40, 60, 80, 100]);
+    expect(axisTicks(0.3)).toEqual([0, 0.1, 0.2, 0.3]);
+    expect(axisTicks(0)).toEqual([0, 1]);
+    for (let max = 0.01; max < 1e6; max *= 1.7) {
+      const ticks = axisTicks(max);
+      expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(max);
+      expect(ticks.length).toBeLessThanOrEqual(7);
+    }
+  });
+});
+
+describe('highlight', () => {
+  const kinds = (source: string, hash = false) => highlight(source, hash).map((l) => l.filter((s) => s.kind !== 'plain').map((s) => `${s.kind}:${s.text}`));
+  it('finds comments, strings, numbers and keywords', () => {
+    expect(kinds("const a = 'x // y'; // end\nreturn v2 + 42")).toEqual([['keyword:const', "string:'x // y'", 'comment:// end'], ['keyword:return', 'number:42']]);
+    expect(kinds('port: 80 # web\nurl: a#b', true)).toEqual([['number:80', 'comment:# web'], []]);
+    expect(kinds('/* a\nb */ 1')).toEqual([['comment:/* a'], ['comment:b */', 'number:1']]);
+  });
+  it('loses no character', () => {
+    const source = 'let s = "unclosed\n\n\tif (x) { `a\n${b}` }\n';
+    expect(highlight(source).map((l) => l.map((s) => s.text).join('')).join('\n')).toBe(source);
+  });
+});
+
+describe('withoutLast', () => {
+  it('removes one character, emoji included', () => {
+    expect(['né', 'a🎬', ''].map(withoutLast)).toEqual(['n', 'a', '']);
+  });
+});
+
+describe('toastUndo', () => {
+  it('commits when the toast leaves, unless it was undone', () => {
+    const calls: string[] = [];
+    const input = { undo: () => calls.push('undo'), commit: () => calls.push('commit') };
+    dismiss(toastUndo('Deleted', input));
+    expect(calls).toEqual(['commit']);
+    const id = toastUndo('Deleted', input);
+    toasts.find((x) => x.id === id)!.action!.onclick();
+    dismiss(id);
+    expect(calls).toEqual(['commit', 'undo']);
+    expect(notifications.length).toBe(2);
+  });
+});
+
+describe('heatWeeks', () => {
+  it('starts on Mondays, stops on the last day, spreads the levels', () => {
+    // 2026-12-30 is a Wednesday.
+    const weeks = heatWeeks({ '2026-12-30': 8, '2026-12-29': 1, '2026-12-21': 4 }, '2026-12-30', 2);
+    expect(weeks.map((w) => w.length)).toEqual([7, 3]);
+    expect(weeks[0][0]).toEqual({ day: '2026-12-21', value: 4, level: 2 });
+    expect(weeks[1].map((c) => c.level)).toEqual([0, 1, 4]);
+    expect(heatWeeks({}, '2026-12-27', 1)[0]).toHaveLength(7);
+  });
+});
+
+describe('peaksFrom', () => {
+  it('keeps the loudest point of each slice, on a scale of 0 to 1', () => {
+    expect(peaksFrom([0, -0.5, 0.1, 0.25], 2)).toEqual([1, 0.5]);
+    expect(peaksFrom([0, 0], 2)).toEqual([0, 0]);
+  });
+});
+
+describe('letterOf', () => {
+  it('ignores accents and groups the rest under #', () => {
+    expect([' Éloïse', 'the', '7 Rivers', '', '東京'].map(letterOf)).toEqual(['E', 'T', '#', '#', '#']);
   });
 });

@@ -1,0 +1,333 @@
+// Music and requests: track list, waveform, hero banner, request status.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon, Pressable } from "common.slint";
+import { Button, ButtonVariant } from "button.slint";
+import { ProgressBar } from "feedback.slint";
+import { MenuEntry, Menu } from "navigation.slint";
+import { RoundButton, ChanClock } from "media.slint";
+
+export struct TrackEntry {
+    title: string,
+    /** Artist, album… */
+    subtitle: string,
+    cover: image,
+    length: duration,
+    favourite: bool,
+    /** Shown but not playable: missing file, region… */
+    disabled: bool,
+}
+
+/** Three bars that move with the music. */
+component PlayingBars {
+    in property <bool> playing;
+    property <bool> moving: root.playing && !ChanTheme.reduced-motion;
+    width: 13px;
+    height: 14px;
+    pure function level(rest: float, period: duration) -> float {
+        return root.moving ? 0.3 + 0.7 * Math.abs(Math.sin(animation-tick() / period * 180deg)) : rest;
+    }
+    for rest[i] in [0.35, 0.8, 0.55]: Rectangle {
+        x: i * 5px;
+        width: 3px;
+        height: root.height * root.level(rest, i == 0 ? 1000ms : i == 1 ? 660ms : 830ms);
+        y: root.height - self.height;
+        border-radius: 1px;
+        background: ChanTheme.accent-text;
+    }
+}
+
+/** Tracks of an album or a list. The app keeps `current-index` and `playing` up to date. */
+export component TrackList inherits VerticalLayout {
+    in property <string> label;
+    in property <[TrackEntry]> tracks;
+    /** Track in the player; -1: none. */
+    in property <int> current-index: -1;
+    in property <bool> playing;
+    in property <bool> can-favourite: true;
+    /** Menu at the end of each row. */
+    in property <[MenuEntry]> actions;
+    /** Play this track, or pause it when it is the one playing. */
+    callback play(index: int);
+    callback favourite(index: int);
+    callback action(track: int, index: int);
+    alignment: start;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.label;
+    accessible-item-count: root.tracks.length;
+    for track[i] in root.tracks: Rectangle {
+        property <bool> on: i == root.current-index;
+        property <bool> active: self.on && root.playing;
+        property <bool> lit: (row.hovered || (row.keyboard-focus && row.focused)) && !track.disabled;
+        height: 56px * ChanTheme.type-scale;
+        border-radius: ChanRadius.input;
+        background: row.hovered ? ChanTheme.active : transparent;
+        accessible-role: list-item;
+        accessible-label: track.title;
+        accessible-item-index: i;
+        HorizontalLayout {
+            padding-right: 8px;
+            spacing: 4px;
+            row := Pressable {
+                horizontal-stretch: 1;
+                radius: ChanRadius.input;
+                enabled: !track.disabled;
+                accessible-role: button;
+                accessible-label: (active ? @tr("Pause") : @tr("Play")) + ": " + track.title;
+                accessible-description: track.subtitle;
+                accessible-enabled: !track.disabled;
+                accessible-action-default => { root.play(i); }
+                activated => { root.play(i); }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 12px;
+                    opacity: track.disabled ? 0.45 : 1;
+                    Rectangle {
+                        width: 28px * ChanTheme.type-scale;
+                        if lit: Icon { source: active ? ChanIcons.pause : ChanIcons.play; }
+                        if !lit && on: PlayingBars { playing: root.playing; }
+                        if !lit && !on: Text { text: i + 1; color: ChanTheme.text-muted; font-size: ChanType.label-size; font-weight: ChanType.label-weight; accessible-role: none; }
+                    }
+                    if track.cover.width > 0: VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 44px;
+                            height: 44px;
+                            border-radius: ChanRadius.field;
+                            clip: true;
+                            Image { width: 100%; height: 100%; source: track.cover; image-fit: ImageFit.cover; accessible-role: none; }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text { min-width: 0px; text: track.title; color: on ? ChanTheme.accent-text : ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; overflow: elide; accessible-role: none; }
+                        if track.subtitle != "": Text { min-width: 0px; text: track.subtitle; color: ChanTheme.text-muted; font-size: ChanType.small-size; overflow: elide; accessible-role: none; }
+                    }
+                }
+            }
+            if root.can-favourite: VerticalLayout {
+                alignment: center;
+                RoundButton { icon: ChanIcons.heart; label: @tr("Favourite") + ": " + track.title; toggle: true; on: track.favourite; activated => { root.favourite(i); } }
+            }
+            Text { min-width: 44px * ChanTheme.type-scale; text: ChanClock.write(track.length); color: ChanTheme.text-muted; font-size: ChanType.small-size; horizontal-alignment: right; vertical-alignment: center; }
+            if root.actions.length > 0: VerticalLayout {
+                alignment: center;
+                Menu { icon: ChanIcons.ellipsis; label: @tr("More actions") + ": " + track.title; align-end: true; items: root.actions; activated(a) => { root.action(i, a); } }
+            }
+        }
+    }
+}
+
+/** Sound drawn as bars, to click or drag. `peaks` go from 0 to 1 and come from `chanui::media::peaks`. */
+export component Waveform {
+    in property <string> label: @tr("Playback position");
+    in property <[float]> peaks;
+    in property <duration> position;
+    in property <duration> length;
+    callback seek(position: duration);
+    property <float> ratio: root.length > 0ms ? Math.clamp(root.position / root.length, 0, 1) : 0;
+    property <float> played: root.ratio * root.peaks.length;
+    property <length> step: root.width / Math.max(1, root.peaks.length);
+    property <length> bar: Math.clamp(root.step - 2px, 1px, 6px);
+    property <bool> keyboard;
+    horizontal-stretch: 1;
+    min-width: 120px;
+    height: ChanSize.touch-min;
+    forward-focus: fs;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: ChanClock.write(root.position) + " / " + ChanClock.write(root.length);
+    accessible-action-increment => { root.go(root.position + 5s); }
+    accessible-action-decrement => { root.go(root.position - 5s); }
+    function go(position: duration) { root.seek(Math.clamp(position, 0ms, root.length)); }
+    for peak[i] in root.peaks: Rectangle {
+        x: i * root.step + (root.step - root.bar) / 2;
+        width: root.bar;
+        height: Math.max(3px, root.height * 0.9 * peak);
+        border-radius: root.bar / 2;
+        background: ChanTheme.border-strong;
+        if root.played > i: Rectangle {
+            x: 0;
+            width: parent.width * Math.min(1, root.played - i);
+            border-radius: parent.border-radius;
+            background: ChanTheme.accent;
+        }
+    }
+    FocusRing { shown: root.keyboard && fs.has-focus; radius: ChanRadius.field; }
+    area := TouchArea {
+        mouse-cursor: pointer;
+        function follow() { root.go(root.length * Math.clamp(self.mouse-x / self.width, 0, 1)); }
+        pointer-event(event) => { if event.kind == PointerEventKind.down { self.follow(); } }
+        moved => { if self.pressed { self.follow(); } }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if event.text == Key.RightArrow { root.go(root.position + 5s); return accept; }
+            if event.text == Key.LeftArrow { root.go(root.position - 5s); return accept; }
+            if event.text == Key.Home { root.go(0ms); return accept; }
+            if event.text == Key.End { root.go(root.length); return accept; }
+            reject
+        }
+    }
+}
+
+export struct HeroEntry {
+    title: string,
+    /** Short line above the description: year, length, genre… */
+    subtitle: string,
+    description: string,
+    image: image,
+}
+
+/** Featured items, one at a time. They change on their own, except under the pointer or once paused. */
+export component HeroBanner inherits Rectangle {
+    in property <string> label;
+    in property <[HeroEntry]> slides;
+    in-out property <int> current-index;
+    in property <string> action-text;
+    in property <image> action-icon;
+    in property <string> second-text;
+    in property <image> second-icon;
+    /** 0: only changes by hand. */
+    in property <duration> interval: 8s;
+    callback action(index: int);
+    callback second(index: int);
+    property <bool> stopped: ChanTheme.reduced-motion;
+    property <bool> many: root.slides.length > 1;
+    property <HeroEntry> slide: root.slides[root.current-index];
+    horizontal-stretch: 1;
+    min-width: 480px;
+    min-height: 380px;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    function go(step: int) { root.current-index = Math.mod(root.current-index + step + root.slides.length, root.slides.length); }
+    // `restart` would also wake a stopped timer.
+    changed current-index => { if timer.running { timer.restart(); } }
+    timer := Timer { interval: Math.max(1ms, root.interval); running: root.many && root.interval > 0ms && !root.stopped && !area.has-hover; triggered => { root.go(1); } }
+    // Parent of the content: it stays hovered while the pointer is on a button.
+    area := TouchArea {
+        Rectangle {
+            border-radius: ChanRadius.window;
+            background: ChanTheme.surface;
+            clip: true;
+            for entry[i] in root.slides: Image {
+                x: parent.width - self.width;
+                width: parent.width * 60%;
+                height: parent.height;
+                source: entry.image;
+                image-fit: ImageFit.cover;
+                accessible-role: none;
+                opacity: i == root.current-index ? 1 : 0;
+                animate opacity { duration: ChanMotion.duration-slower; easing: ChanMotion.easing-enter; }
+            }
+            // The picture melts into the panel: the text always sits on the plain colour.
+            Rectangle {
+                x: parent.width * 40% - 1px;
+                width: parent.width * 28%;
+                background: @linear-gradient(90deg, ChanTheme.surface 0%, ChanTheme.surface.with-alpha(0) 100%);
+            }
+            VerticalLayout {
+                x: 0;
+                width: Math.min(parent.width * 40%, 500px);
+                padding: 32px;
+                padding-right: 0;
+                padding-bottom: root.many ? ChanSize.control-s + 48px : 32px;
+                alignment: center;
+                spacing: 12px;
+                Text { text: root.slide.title; color: ChanTheme.text; font-size: ChanType.title1-size; font-weight: ChanType.title1-weight; wrap: word-wrap; accessible-live-region: area.has-hover || root.stopped ? AccessibleLiveness.polite : AccessibleLiveness.off; }
+                if root.slide.subtitle != "": Text { text: root.slide.subtitle; color: ChanTheme.text-muted; font-size: ChanType.label-size; font-weight: ChanType.label-weight; wrap: word-wrap; }
+                if root.slide.description != "": Text { text: root.slide.description; color: ChanTheme.text; font-size: ChanType.body-size; wrap: word-wrap; }
+                if root.action-text != "": HorizontalLayout {
+                    alignment: start;
+                    spacing: 12px;
+                    padding-top: 8px;
+                    Button { text: root.action-text; icon: root.action-icon; clicked => { root.action(root.current-index); } }
+                    if root.second-text != "": Button { text: root.second-text; icon: root.second-icon; variant: secondary; clicked => { root.second(root.current-index); } }
+                }
+            }
+            if root.many: HorizontalLayout {
+                x: 32px;
+                y: parent.height - self.height - 24px;
+                width: self.preferred-width;
+                height: ChanSize.control-s;
+                spacing: 8px;
+                if root.interval > 0ms: Button { size: s; variant: secondary; icon: root.stopped ? ChanIcons.play : ChanIcons.pause; label: root.stopped ? @tr("Play the slides") : @tr("Pause the slides"); clicked => { root.stopped = !root.stopped; } }
+                Button { size: s; variant: secondary; icon: ChanIcons.chevron-left; label: @tr("Previous") + ": " + root.label; clicked => { root.go(-1); } }
+                Text { min-width: 44px; text: (root.current-index + 1) + " / " + root.slides.length; color: ChanTheme.text-muted; font-size: ChanType.small-size; horizontal-alignment: center; vertical-alignment: center; }
+                Button { size: s; variant: secondary; icon: ChanIcons.chevron-right; label: @tr("Next") + ": " + root.label; clicked => { root.go(1); } }
+            }
+        }
+    }
+}
+
+export enum RequestState { requested, approved, downloading, available, declined, failed }
+
+/** Path of a request. A refusal or a failure ends it. */
+export component RequestStatus {
+    /** What was asked for. */
+    in property <string> label;
+    in property <RequestState> state;
+    /** 0 to 100, while downloading; negative while unknown. */
+    in property <float> progress: -1;
+    /** Time left, who approved, reason of a refusal… */
+    in property <string> detail;
+    property <bool> bad: root.state == RequestState.declined || root.state == RequestState.failed;
+    property <[RequestState]> steps: root.state == RequestState.declined ? [RequestState.requested, RequestState.declined]
+        : root.state == RequestState.failed ? [RequestState.requested, RequestState.approved, RequestState.failed]
+        : [RequestState.requested, RequestState.approved, RequestState.downloading, RequestState.available];
+    property <int> at: root.state == RequestState.requested ? 0 : root.state == RequestState.approved || root.state == RequestState.declined ? 1 : root.state == RequestState.available ? 3 : 2;
+    pure function name(state: RequestState) -> string {
+        return state == RequestState.requested ? @tr("Requested") : state == RequestState.approved ? @tr("Approved") : state == RequestState.downloading ? @tr("Downloading")
+            : state == RequestState.available ? @tr("Available") : state == RequestState.declined ? @tr("Declined") : @tr("Failed");
+    }
+    horizontal-stretch: 1;
+    min-width: 320px;
+    accessible-role: groupbox;
+    accessible-label: root.label + ": " + root.name(root.state);
+    accessible-description: root.detail;
+    VerticalLayout {
+        alignment: start;
+        spacing: 12px;
+        Rectangle {
+            property <length> column: self.width / root.steps.length;
+            height: 32px + 18px * ChanTheme.type-scale;
+            for step[i] in root.steps: Rectangle {
+                property <bool> done: i < root.at || (i == root.at && step == RequestState.available);
+                property <bool> current: i == root.at;
+                x: i * parent.column;
+                width: parent.column;
+                if i > 0: Rectangle { x: 18px - parent.width / 2; y: 12px; width: parent.width - 36px; height: 2px; border-radius: 1px; background: i <= root.at ? (root.bad && current ? ChanTheme.error-text : ChanTheme.success-text) : ChanTheme.border-strong; }
+                Rectangle {
+                    y: 0;
+                    width: 26px;
+                    height: 26px;
+                    border-radius: 13px;
+                    border-width: done || current ? 0 : 2px;
+                    border-color: ChanTheme.border-strong;
+                    background: done ? ChanTheme.success-background : !current ? transparent : root.bad ? ChanTheme.error-background : ChanTheme.accent-soft;
+                    if done || current: Icon {
+                        size: 14px;
+                        source: done || step == RequestState.approved ? ChanIcons.check : step == RequestState.requested ? ChanIcons.hourglass : step == RequestState.downloading ? ChanIcons.download : step == RequestState.declined ? ChanIcons.ban : ChanIcons.x;
+                        color: done ? ChanTheme.success-text : root.bad ? ChanTheme.error-text : ChanTheme.accent-text;
+                    }
+                }
+                Text {
+                    y: 32px;
+                    width: 100%;
+                    text: root.name(step);
+                    color: !current ? ChanTheme.text-muted : root.bad ? ChanTheme.error-text : ChanTheme.text;
+                    font-size: ChanType.small-size;
+                    font-weight: current ? ChanType.title3-weight : ChanType.small-weight;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+        if root.state == RequestState.downloading: ProgressBar { compact: true; label: root.label; value: root.progress; }
+        if root.detail != "": Text { text: root.detail; color: ChanTheme.text-muted; font-size: ChanType.small-size; horizontal-alignment: center; wrap: word-wrap; accessible-role: none; }
+    }
+}

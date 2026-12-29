@@ -1,0 +1,320 @@
+// Video player and rows of covers.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon, Spinner, Pressable } from "common.slint";
+import { Button } from "button.slint";
+import { RoundButton, MediaTrack, ChanClock } from "media.slint";
+import { Popover } from "panels.slint";
+import { MediaRatio, MediaItem, MediaCard } from "library.slint";
+
+/** Row of covers: only the visible ones exist, whatever the length of `items`. One stop for Tab; then left and right move from cover to cover, Enter opens. */
+export component Carousel {
+    in property <string> title;
+    in property <[MediaItem]> items;
+    in property <MediaRatio> ratio: square;
+    in property <length> item-width: 170px;
+    in property <image> fallback: ChanIcons.image-off;
+    in-out property <int> current-index;
+    callback clicked(index: int);
+    property <length> step: root.item-width + 16px;
+    // 6 px on each side for the focus rings.
+    property <length> content: root.items.length * root.step - 16px + 12px;
+    property <length> furthest: Math.min(0px, flick.width - root.content);
+    property <length> card-height: root.item-width * (root.ratio == MediaRatio.poster ? 1.5 : root.ratio == MediaRatio.wide ? 0.5625 : 1) + 54px * ChanTheme.type-scale;
+    property <int> shown: Math.min(root.items.length, Math.ceil(root.width / root.step) + 2);
+    property <int> first: Math.clamp(Math.floor(-flick.content-x / root.step), 0, root.items.length - root.shown);
+    property <bool> keyboard;
+    /** Only the buttons and the keys glide; a finger is followed at once. */
+    property <bool> gliding;
+    horizontal-stretch: 1;
+    min-width: 200px;
+    preferred-width: 600px;
+    height: layout.preferred-height;
+    forward-focus: fs;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.title;
+    accessible-item-count: root.items.length;
+
+    function glide(x: length) {
+        root.gliding = true;
+        flick.content-x = Math.clamp(x, root.furthest, 0px);
+    }
+    function go(index: int) -> EventResult {
+        // At the edge the key is left to the parent, so a remote control can leave the row.
+        if index < 0 || index >= root.items.length { return reject; }
+        root.current-index = index;
+        root.keyboard = true;
+        let left = index * root.step;
+        if left < -flick.content-x { root.glide(-left); }
+        else if left + root.item-width + 12px > flick.width - flick.content-x { root.glide(flick.width - left - root.item-width - 12px); }
+        return accept;
+    }
+    Timer { interval: Math.max(1ms, ChanMotion.duration-slow); running: root.gliding; triggered => { root.gliding = false; } }
+
+    layout := VerticalLayout {
+        // Placed by hand: the width of the row decides what it holds, never the other way round.
+        x: 0;
+        y: 0;
+        width: root.width;
+        alignment: start;
+        spacing: 4px;
+        HorizontalLayout {
+            height: ChanSize.control-m;
+            Text { horizontal-stretch: 1; text: root.title; color: ChanTheme.text; font-size: ChanType.title3-size; font-weight: ChanType.title3-weight; vertical-alignment: center; overflow: elide; accessible-role: none; }
+            if root.furthest < 0px: Button { icon: ChanIcons.chevron-left; label: @tr("Previous") + ": " + root.title; variant: ghost; enabled: flick.content-x < 0px; clicked => { root.glide(flick.content-x + flick.width * 0.85); } }
+            if root.furthest < 0px: Button { icon: ChanIcons.chevron-right; label: @tr("Next") + ": " + root.title; variant: ghost; enabled: flick.content-x > root.furthest; clicked => { root.glide(flick.content-x - flick.width * 0.85); } }
+        }
+        fs := FocusScope {
+            height: root.card-height + 12px;
+            focus-on-click: false;
+            focus-changed-event(reason) => { root.keyboard = self.has-focus && reason == FocusReason.tab-navigation; }
+            key-pressed(event) => {
+                if event.text == Key.RightArrow { return root.go(root.current-index + 1); }
+                if event.text == Key.LeftArrow { return root.go(root.current-index - 1); }
+                if event.text == Key.Home { return root.go(0); }
+                if event.text == Key.End { return root.go(root.items.length - 1); }
+                if (event.text == Key.Return || event.text == Key.Space) && root.current-index < root.items.length { root.clicked(root.current-index); return accept; }
+                reject
+            }
+            flick := Flickable {
+                x: -6px;
+                width: parent.width + 12px;
+                content-width: Math.max(self.width, root.content);
+                content-height: self.height;
+                animate content-x { duration: root.gliding ? ChanMotion.duration-slow : 0ms; easing: ChanMotion.easing-enter; }
+                for slot in root.shown: MediaCard {
+                    property <int> i: root.first + slot;
+                    x: 6px + self.i * root.step;
+                    y: 6px;
+                    width: root.item-width;
+                    focusable: false;
+                    title: root.items[self.i].title;
+                    subtitle: root.items[self.i].subtitle;
+                    cover: root.items[self.i].cover;
+                    badge: root.items[self.i].badge;
+                    tone: root.items[self.i].tone;
+                    progress: root.items[self.i].progress;
+                    ratio: root.ratio;
+                    fallback: root.fallback;
+                    highlighted: root.keyboard && fs.has-focus && self.i == root.current-index;
+                    clicked => { fs.focus(); root.current-index = self.i; root.clicked(self.i); }
+                }
+            }
+        }
+    }
+}
+
+component PickRow inherits Pressable {
+    in property <string> text;
+    in property <string> detail;
+    in property <bool> chosen;
+    height: 40px * ChanTheme.type-scale;
+    radius: 12px;
+    accessible-role: radio-button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.chosen;
+    accessible-action-default => { root.activated(); }
+    Rectangle { border-radius: 12px; background: root.chosen ? ChanTheme.accent-soft : root.hovered ? ChanTheme.active : transparent; }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 12px;
+        Text { horizontal-stretch: 1; text: root.text; color: root.chosen ? ChanTheme.accent-text : ChanTheme.text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; vertical-alignment: center; overflow: elide; accessible-role: none; }
+        if root.detail != "": Text { text: root.detail; color: root.chosen ? ChanTheme.accent-text : ChanTheme.text-muted; font-family: ChanType.mono-family; font-size: ChanType.mono-size; vertical-alignment: center; accessible-role: none; }
+        if root.chosen: VerticalLayout { alignment: center; Icon { source: ChanIcons.check; color: ChanTheme.accent-text; } }
+    }
+}
+
+component PickTitle inherits Text {
+    color: ChanTheme.text-muted;
+    font-size: ChanType.small-size;
+    font-weight: ChanType.title3-weight;
+}
+
+export struct ChapterEntry {
+    title: string,
+    start: duration,
+}
+
+/**
+ * Video player: the interface only. The app decodes the video, gives each picture in `frame` and keeps the state up to
+ * date, as for AudioPlayer. The controls leave after three seconds of playing without a move.
+ */
+export component VideoPlayer inherits Rectangle {
+    in property <string> title;
+    in property <image> frame;
+    in property <bool> playing;
+    in property <bool> waiting;
+    in property <duration> position;
+    in property <duration> length;
+    in property <float> volume: 1;
+    in property <bool> muted;
+    in property <bool> fullscreen;
+    in property <[ChapterEntry]> chapters;
+    /** Title of the current chapter. */
+    in property <string> chapter;
+    in property <[string]> subtitles;
+    /** -1: off. */
+    in property <int> subtitle: -1;
+    /** Line to show now. */
+    in property <string> subtitle-text;
+    in property <[string]> audio-tracks;
+    in property <int> audio;
+    callback toggle-play();
+    callback seek(position: duration);
+    callback volume-changed(volume: float);
+    callback toggle-mute();
+    callback toggle-fullscreen();
+    callback subtitle-changed(index: int);
+    callback audio-changed(index: int);
+
+    property <bool> awake: true;
+    property <bool> controls: root.awake || !root.playing || bar-area.has-hover || chapters-menu.is-open || tracks-menu.is-open;
+    property <bool> keyboard;
+    function wake() {
+        root.awake = true;
+        sleep.restart();
+    }
+    function jump(by: duration) { root.seek(Math.clamp(root.position + by, 0s, root.length)); }
+
+    min-width: 420px;
+    min-height: 240px;
+    preferred-width: 640px;
+    preferred-height: 360px;
+    horizontal-stretch: 1;
+    border-radius: root.fullscreen ? 0px : ChanRadius.card;
+    // Black in both themes: bars around the picture.
+    background: #000000;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    forward-focus: fs;
+
+    sleep := Timer { interval: 3s; running: root.awake && root.playing; triggered => { root.awake = false; } }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard = self.has-focus && reason == FocusReason.tab-navigation; root.wake(); }
+        key-pressed(event) => {
+            root.wake();
+            if event.text == Key.Space || event.text == "k" { root.toggle-play(); return accept; }
+            if event.text == Key.RightArrow { root.jump(5s); return accept; }
+            if event.text == Key.LeftArrow { root.jump(-5s); return accept; }
+            if event.text == "f" { root.toggle-fullscreen(); return accept; }
+            if event.text == "m" { root.toggle-mute(); return accept; }
+            if event.text == Key.Escape && root.fullscreen { root.toggle-fullscreen(); return accept; }
+            reject
+        }
+        Rectangle {
+            border-radius: root.border-radius;
+            clip: true;
+            Image { width: 100%; height: 100%; source: root.frame; image-fit: contain; accessible-role: none; }
+        }
+        TouchArea {
+            mouse-cursor: root.controls ? default : none;
+            // Any move of the mouse brings the controls back.
+            property <length> trace: self.mouse-x + self.mouse-y * 3;
+            changed trace => { root.wake(); }
+            clicked => { fs.focus(); root.wake(); root.toggle-play(); }
+            double-clicked => { root.toggle-fullscreen(); }
+        }
+        if root.waiting: Rectangle {
+            width: 64px;
+            height: 64px;
+            border-radius: ChanRadius.card;
+            background: ChanTheme.surface;
+            Spinner { size: 32px; }
+        }
+        if root.subtitle-text != "": Rectangle {
+            y: (root.controls ? bar.y : root.height) - self.height - 16px;
+            width: Math.min(line.preferred-width + 24px, root.width - 48px);
+            height: line.preferred-height + 12px;
+            border-radius: ChanRadius.field;
+            background: #000000c0;
+            line := Text { width: parent.width - 24px; text: root.subtitle-text; color: #ffffff; font-size: ChanType.title3-size; horizontal-alignment: center; wrap: word-wrap; }
+        }
+        bar := Rectangle {
+            x: 12px;
+            y: root.height - self.height - 12px;
+            width: root.width - 24px;
+            height: bar-layout.preferred-height;
+            border-radius: ChanRadius.card;
+            background: ChanTheme.surface;
+            drop-shadow-offset-y: ChanTheme.shadow-popover-y;
+            drop-shadow-blur: ChanTheme.shadow-popover-blur;
+            drop-shadow-color: ChanTheme.shadow-popover-color;
+            opacity: root.controls ? 1 : 0;
+            animate opacity { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
+            bar-area := TouchArea {
+                bar-layout := VerticalLayout {
+                    padding: 12px;
+                    padding-left: 14px;
+                    padding-right: 14px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text { min-width: 0px; text: root.title; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; overflow: elide; accessible-role: none; }
+                        Text { min-width: 0px; horizontal-stretch: 1; text: root.chapter; color: ChanTheme.text-muted; font-size: ChanType.small-size; vertical-alignment: center; overflow: elide; }
+                        Text { text: ChanClock.write(root.position) + " / " + ChanClock.write(root.length); color: ChanTheme.text-muted; font-family: ChanType.mono-family; font-size: ChanType.mono-size; vertical-alignment: center; accessible-role: none; }
+                    }
+                    Rectangle {
+                        height: 24px;
+                        MediaTrack {
+                            width: 100%;
+                            label: @tr("Playback position");
+                            value-text: ChanClock.write(root.position) + " / " + ChanClock.write(root.length);
+                            ratio: root.length > 0s ? root.position / root.length : 0;
+                            step: root.length > 0s ? 5s / root.length : 0;
+                            moved(ratio) => { root.seek(root.length * ratio); }
+                        }
+                        for mark in root.chapters: Rectangle {
+                            x: root.length > 0s ? parent.width * (mark.start / root.length) : 0px;
+                            // Not over the handle.
+                            visible: mark.start > 0s && mark.start < root.length && Math.abs((self.x - parent.width * (root.position / root.length)) / 1px) > 12;
+                            width: 2px;
+                            height: 6px;
+                            background: ChanTheme.surface;
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 4px;
+                        RoundButton { primary: true; icon: root.playing ? ChanIcons.pause : ChanIcons.play; label: root.playing ? @tr("Pause") : @tr("Play"); activated => { root.toggle-play(); } }
+                        RoundButton { icon: root.muted ? ChanIcons.volume-x : ChanIcons.volume-2; label: root.muted ? @tr("Unmute") : @tr("Mute"); activated => { root.toggle-mute(); } }
+                        VerticalLayout {
+                            alignment: center;
+                            MediaTrack { width: 88px; live: true; label: @tr("Volume"); value-text: Math.round(self.ratio * 100) + " %"; ratio: root.muted ? 0 : root.volume; moved(ratio) => { root.volume-changed(ratio); } }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        chapters-menu := Popover {
+                            visible: root.chapters.length > 0;
+                            label: @tr("Chapters");
+                            icon: ChanIcons.list;
+                            above: true;
+                            align-end: true;
+                            panel-width: 280px;
+                            for entry in root.chapters: PickRow {
+                                text: entry.title;
+                                detail: ChanClock.write(entry.start);
+                                chosen: entry.title == root.chapter;
+                                activated => { root.seek(entry.start); chapters-menu.close(); }
+                            }
+                        }
+                        tracks-menu := Popover {
+                            visible: root.subtitles.length > 0 || root.audio-tracks.length > 1;
+                            label: @tr("Subtitles and audio");
+                            icon: ChanIcons.captions;
+                            above: true;
+                            align-end: true;
+                            panel-width: 260px;
+                            if root.subtitles.length > 0: PickTitle { text: @tr("Subtitles"); }
+                            if root.subtitles.length > 0: PickRow { text: @tr("Off"); chosen: root.subtitle < 0; activated => { root.subtitle-changed(-1); } }
+                            for name[i] in root.subtitles: PickRow { text: name; chosen: root.subtitle == i; activated => { root.subtitle-changed(i); } }
+                            if root.audio-tracks.length > 1: PickTitle { text: @tr("Audio track"); }
+                            for name[i] in root.audio-tracks: PickRow { text: name; chosen: root.audio == i; activated => { root.audio-changed(i); } }
+                        }
+                        RoundButton { icon: root.fullscreen ? ChanIcons.minimize : ChanIcons.maximize; label: root.fullscreen ? @tr("Exit full screen") : @tr("Full screen"); activated => { root.toggle-fullscreen(); } }
+                    }
+                }
+            }
+        }
+        FocusRing { shown: root.keyboard && fs.has-focus && !root.fullscreen; radius: ChanRadius.card; }
+    }
+}

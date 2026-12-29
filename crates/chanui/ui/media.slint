@@ -1,11 +1,10 @@
 // Media: player bar, synced lyrics, full screen pictures.
 import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius, ChanBreakpoint } from "tokens.slint";
 import { ChanIcons } from "icons.slint";
-import { FocusRing, Icon } from "common.slint";
+import { FocusRing, Icon, Pressable } from "common.slint";
 import { Button } from "button.slint";
-import { Pressable } from "navigation.slint";
 
-component RoundButton inherits Pressable {
+export component RoundButton inherits Pressable {
     in property <image> icon;
     in property <string> label;
     /** On: soft background as well as colour, so the state does not rest on colour alone. */
@@ -33,7 +32,7 @@ component RoundButton inherits Pressable {
 }
 
 /** 6 px track in a 24 px grab area. `ratio` goes from 0 to 1. */
-component MediaTrack {
+export component MediaTrack {
     in property <string> label;
     in property <string> value-text;
     in property <float> ratio;
@@ -114,7 +113,7 @@ component TrackText inherits VerticalLayout {
     if root.subtitle != "": Text { min-width: 0px; text: root.subtitle; color: ChanTheme.text-muted; font-size: ChanType.small-size; overflow: elide; accessible-role: none; }
 }
 
-global ChanClock {
+export global ChanClock {
     pure function two(n: int) -> string { return (n < 10 ? "0" : "") + n; }
     /** « m:ss », or « h:mm:ss » from one hour. */
     pure public function write(time: duration) -> string {

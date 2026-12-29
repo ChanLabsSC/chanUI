@@ -297,11 +297,12 @@ export component Gauge {
     property <float> shown: root.pct;
     animate shown { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-soft; }
     pure function point(angle: angle) -> string {
-        return (50 + 42 * Math.cos(angle)) + " " + (50 + 42 * Math.sin(angle));
+        // Whole numbers in a 1000 × 1000 box: Slint writes decimals with the comma of the system, which breaks the path.
+        return Math.round(500 + 420 * Math.cos(angle)) + " " + Math.round(500 + 420 * Math.sin(angle));
     }
     pure function arc(p: float) -> string {
         let sweep = 270deg * Math.clamp(p, 0.001, 100) / 100;
-        return "M " + root.point(135deg) + " A 42 42 0 " + (sweep > 180deg ? "1" : "0") + " 1 " + root.point(135deg + sweep);
+        return "M " + root.point(135deg) + " A 420 420 0 " + (sweep > 180deg ? "1" : "0") + " 1 " + root.point(135deg + sweep);
     }
     width: 168px;
     accessible-role: progress-indicator;
@@ -316,8 +317,8 @@ export component Gauge {
             Path {
                 width: 140px;
                 height: 140px;
-                viewbox-width: 100;
-                viewbox-height: 100;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
                 commands: root.arc(100);
                 stroke: ChanTheme.active;
                 stroke-width: 9px;
@@ -326,8 +327,8 @@ export component Gauge {
             if root.shown > 0: Path {
                 width: 140px;
                 height: 140px;
-                viewbox-width: 100;
-                viewbox-height: 100;
+                viewbox-width: 1000;
+                viewbox-height: 1000;
                 commands: root.arc(root.shown);
                 stroke: root.fg;
                 stroke-width: 9px;

@@ -35,7 +35,7 @@
     border: 1px solid var(--chanui-color-border);
     background: var(--chanui-color-surface);
   }
-  .rows > :global(* + *) {
+  .rows > :global(:not([hidden]) ~ *) {
     border-top: 1px solid var(--chanui-color-border);
   }
 </style>

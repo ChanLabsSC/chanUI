@@ -1,10 +1,10 @@
 // App structure: shell, form, confirmation, settings, remote control.
 import { ChanTheme, ChanSize, ChanType, ChanRadius, ChanBreakpoint } from "tokens.slint";
 import { ChanIcons } from "icons.slint";
-import { Icon, Tone } from "common.slint";
+import { Icon, Tone, Pressable } from "common.slint";
 import { Button, ButtonVariant } from "button.slint";
 import { Alert } from "feedback.slint";
-import { NavItem, Sidebar, Modal, Pressable } from "navigation.slint";
+import { NavItem, SidebarSide, Sidebar, NavBar, Modal } from "navigation.slint";
 import { BottomTabs, BottomTabEntry, BottomSheet } from "pages.slint";
 
 /**
@@ -18,6 +18,10 @@ export component AppShell inherits Rectangle {
     in property <string> heading;
     in property <string> brand: "Chan";
     in property <string> initial: "C";
+    /** Place and look of the navigation when wide: see `Sidebar` and `NavBar`. */
+    in property <SidebarSide> side: left;
+    in property <bool> compact;
+    in property <bool> floating;
     out property <bool> narrow: root.width < ChanBreakpoint.tablet;
     callback selected(index: int);
     // Explicit sizes: `narrow` depends on the width, so the content cannot decide it.
@@ -50,14 +54,28 @@ export component AppShell inherits Rectangle {
     y: 0;
     width: root.width;
     height: root.height;
+    VerticalLayout {
+    if !root.narrow && root.side == SidebarSide.top: NavBar {
+        items: root.items;
+        current-index <=> root.current-index;
+        label: root.heading;
+        brand: root.brand;
+        initial: root.initial;
+        compact: root.compact;
+        floating: root.floating;
+        selected(i) => { root.selected(i); }
+    }
     HorizontalLayout {
-        if !root.narrow: Sidebar {
+        vertical-stretch: 1;
+        if !root.narrow && root.side == SidebarSide.left: Sidebar {
             items: root.items;
             current-index <=> root.current-index;
             collapsed <=> root.collapsed;
             heading: root.heading;
             brand: root.brand;
             initial: root.initial;
+            compact: root.compact;
+            floating: root.floating;
             selected(i) => { root.selected(i); }
         }
         VerticalLayout {
@@ -78,6 +96,19 @@ export component AppShell inherits Rectangle {
                 }
             }
         }
+        if !root.narrow && root.side == SidebarSide.right: Sidebar {
+            items: root.items;
+            current-index <=> root.current-index;
+            collapsed <=> root.collapsed;
+            heading: root.heading;
+            brand: root.brand;
+            initial: root.initial;
+            on-right: true;
+            compact: root.compact;
+            floating: root.floating;
+            selected(i) => { root.selected(i); }
+        }
+    }
     }
     }
     sheet := BottomSheet {
@@ -198,18 +229,30 @@ export component ConfirmDialog {
     }
 }
 
-/** Group of `SettingRow`. */
+/**
+ * Search of the settings, written by `SettingsPage` and read by every `SettingRow`. Slint cannot look inside a text:
+ * connect `matches` once, in Rust with `chanui::media::search_key` on both sides. Until then, every row stays.
+ */
+export global ChanSearch {
+    in-out property <string> query;
+    pure callback matches(text: string, query: string) -> bool;
+    matches(text, query) => { return true; }
+}
+
+/** Group of `SettingRow`. Disappears when the search keeps none of its rows. */
 export component SettingGroup inherits VerticalLayout {
     in property <string> title;
-    spacing: 12px;
+    property <bool> empty: rows.preferred-height <= 0px;
     alignment: start;
-    Text { text: root.title; color: ChanTheme.text; font-size: ChanType.title3-size; font-weight: ChanType.title3-weight; }
+    // The gaps are part of the title: an empty group takes no room at all. During a search, SettingsPage puts none between groups.
+    Text { visible: !root.empty; height: root.empty ? 0px : self.preferred-height + (ChanSearch.query == "" ? 12px : 48px); vertical-alignment: center; text: root.title; color: ChanTheme.text; font-size: ChanType.title3-size; font-weight: ChanType.title3-weight; }
     Rectangle {
         border-radius: ChanRadius.card;
         border-width: 1px;
         border-color: ChanTheme.border;
         background: ChanTheme.surface;
-        VerticalLayout { @children }
+        visible: !root.empty;
+        rows := VerticalLayout { @children }
     }
 }
 
@@ -222,7 +265,10 @@ export component SettingRow {
     in property <string> description;
     in property <image> icon;
     in property <bool> divider: true;
-    HorizontalLayout {
+    property <bool> kept: ChanSearch.query == "" || ChanSearch.matches(root.label + " " + root.description, ChanSearch.query);
+    visible: root.kept;
+    height: root.kept ? line.preferred-height : 0;
+    line := HorizontalLayout {
         padding: 14px;
         padding-left: 18px;
         padding-right: 18px;

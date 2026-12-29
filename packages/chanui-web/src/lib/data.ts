@@ -1,4 +1,5 @@
 // Logique des composants de données, sans interface (testée à part, et reprise à l'identique côté natif).
+import { addDays, parseDay, type Day } from './inputs';
 
 export type GaugeLevel = 'normal' | 'warning' | 'critical';
 
@@ -45,4 +46,41 @@ export function diffLines(before: string, after: string): DiffLine[] {
     else out.push({ kind: 'add', text: b[j], new: ++j });
   }
   return out;
+}
+
+/** Copy of the rows sorted by `value`: numbers by size, text as in a dictionary, empty values always last. */
+export function sortRows<T>(rows: T[], value: (row: T) => unknown, descending = false, locale?: string): T[] {
+  const text = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
+  const empty = (v: unknown) => v === undefined || v === null || v === '';
+  return [...rows].sort((x, y) => {
+    const [a, b] = [value(x), value(y)];
+    if (empty(a) || empty(b)) return Number(empty(a)) - Number(empty(b));
+    const order = typeof a === 'number' && typeof b === 'number' ? a - b
+      : a instanceof Date && b instanceof Date ? a.getTime() - b.getTime() : text.compare(String(a), String(b));
+    return descending ? -order : order;
+  });
+}
+
+/** Round axis marks from 0 to at least `max`. */
+export function axisTicks(max: number): number[] {
+  if (!(max > 0) || !Number.isFinite(max)) return [0, 1];
+  const power = 10 ** Math.floor(Math.log10(max / 4));
+  const step = [1, 2, 5, 10].map((k) => k * power).find((s) => max / s <= 5)!;
+  return Array.from({ length: Math.ceil(max / step - 1e-9) + 1 }, (_, i) => Number((i * step).toPrecision(12)));
+}
+
+export type HeatDay = { day: Day; value: number; /** 0 (nothing) to 4 (the highest). */ level: number };
+
+/** The last `weeks` weeks up to `end`, Monday first. Days after `end` are left out of the last week. */
+export function heatWeeks(values: Record<Day, number>, end: Day, weeks = 53): HeatDay[][] {
+  const { y, m, d } = parseDay(end);
+  const weekday = (new Date(Date.UTC(y, m, d)).getUTCDay() + 6) % 7;
+  const first = addDays(end, -weekday - 7 * (weeks - 1));
+  const days = Array.from({ length: 7 * (weeks - 1) + weekday + 1 }, (_, i) => addDays(first, i));
+  const top = Math.max(0, ...days.map((day) => values[day] ?? 0));
+  const cells = days.map((day) => {
+    const value = values[day] ?? 0;
+    return { day, value, level: value > 0 ? Math.ceil((value / top) * 4) : 0 };
+  });
+  return Array.from({ length: weeks }, (_, w) => cells.slice(w * 7, w * 7 + 7));
 }

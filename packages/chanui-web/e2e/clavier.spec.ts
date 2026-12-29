@@ -180,7 +180,7 @@ test('date : flèches, mois suivant, Entrée', async ({ page }) => {
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('button', { name: /^Saturday,? 28 November 2026$/ })).toBeFocused();
   await page.keyboard.press('PageDown');
-  await expect(page.getByRole('grid', { name: 'December 2026' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('grid', { name: 'December 2026' })).toBeVisible();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(field).toBeFocused();

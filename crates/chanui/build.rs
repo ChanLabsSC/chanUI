@@ -3,6 +3,11 @@ fn main() {
     let ui = std::path::Path::new(&std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("ui");
     println!("cargo::metadata=ui={}", ui.display());
 
+    // The gallery holds every component: the 1 MB stack of Windows is too small for it.
+    if std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        println!("cargo::rustc-link-arg-examples=/STACK:16777216");
+    }
+
     // In debug builds, Slint debug info lets the test bench (examples/verifier.rs) find elements
     // by their accessible name. Nothing like that in release.
     let debug = std::env::var("PROFILE").as_deref() == Ok("debug");

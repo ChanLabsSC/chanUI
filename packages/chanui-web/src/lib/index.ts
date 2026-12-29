@@ -94,3 +94,62 @@ export { default as Lightbox } from './components/Lightbox.svelte';
 
 // Remote control and gamepad
 export { startSpatialNavigation, type SpatialOptions } from './spatial';
+
+// Data tables, panels and small fields
+export { default as Popover } from './components/Popover.svelte';
+export { default as Drawer } from './components/Drawer.svelte';
+export { default as PasswordField } from './components/PasswordField.svelte';
+export { default as NumberField } from './components/NumberField.svelte';
+export { default as CopyField } from './components/CopyField.svelte';
+export { default as OnScreenKeyboard } from './components/OnScreenKeyboard.svelte';
+export { default as Kbd } from './components/Kbd.svelte';
+export { default as Rating } from './components/Rating.svelte';
+export { highlight, type CodeKind, type CodeSpan } from './code';
+export { copyText } from './clipboard';
+export { default as CodeBlock } from './components/CodeBlock.svelte';
+
+// Servers and tasks
+export { axisTicks, sortRows } from './data';
+export { default as Chart } from './components/Chart.svelte';
+export { default as Timeline, type TimelineItem } from './components/Timeline.svelte';
+export { default as ServiceStatus, type ServiceState } from './components/ServiceStatus.svelte';
+export { default as JobQueue, type Job, type JobState } from './components/JobQueue.svelte';
+
+// Video and rows of covers
+export { default as Carousel } from './components/Carousel.svelte';
+export { default as VideoPlayer, type SubtitleTrack, type Chapter } from './components/VideoPlayer.svelte';
+
+// Full screens
+export { default as ProfilePicker, type Profile } from './components/ProfilePicker.svelte';
+export { default as SettingsPage, type SettingsSection } from './components/SettingsPage.svelte';
+export { default as LibraryView } from './components/LibraryView.svelte';
+export { default as DetailPage } from './components/DetailPage.svelte';
+export { default as NotificationCenter } from './components/NotificationCenter.svelte';
+
+// Shared behaviours
+export { toastUndo, notifications, type Notification } from './toasts.svelte';
+export { default as ConnectionBanner } from './components/ConnectionBanner.svelte';
+export { default as ShortcutsDialog, type ShortcutGroup } from './components/ShortcutsDialog.svelte';
+
+// Chat, music and requests
+export { default as MessageComposer } from './components/MessageComposer.svelte';
+export { default as TrackList, type Track } from './components/TrackList.svelte';
+export { default as Waveform } from './components/Waveform.svelte';
+export { peaksFrom } from './media';
+export { default as RequestStatus, type RequestState } from './components/RequestStatus.svelte';
+export { default as HeroBanner, type HeroSlide } from './components/HeroBanner.svelte';
+
+// Layout, long lists and small inputs
+export { default as SplitPane } from './components/SplitPane.svelte';
+export { default as SplitButton } from './components/SplitButton.svelte';
+export { default as SelectionBar } from './components/SelectionBar.svelte';
+export { default as AlphabetRail } from './components/AlphabetRail.svelte';
+export { letterOf } from './text';
+export { default as MarqueeText } from './components/MarqueeText.svelte';
+export { default as Heatmap } from './components/Heatmap.svelte';
+export { default as PinInput } from './components/PinInput.svelte';
+export { default as InlineEdit } from './components/InlineEdit.svelte';
+
+// Planning and automations
+export { default as MonthCalendar, type CalendarEvent } from './components/MonthCalendar.svelte';
+export { default as RuleBuilder, newRule, type Rule, type RuleModule, type RuleParam } from './components/RuleBuilder.svelte';

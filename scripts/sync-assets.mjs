@@ -14,6 +14,8 @@ export const ICONS = [
   'triangle-alert', 'users', 'x', 'play', 'pause', 'volume-2', 'volume-x', 'upload', 'file', 'trending-up', 'trending-down', 'folder', 'folder-open', 'calendar', 'clock', 'grip-vertical', 'compass', 'server-crash', 'lock', 'shield-off', 'house', 'layout-grid', 'user', 'refresh-cw',
   'skip-back', 'skip-forward', 'list-ordered', 'list-music', 'list-start', 'heart', 'shuffle', 'disc-3', 'user-round', 'circle-minus', 'arrow-left', 'download', 'mic-vocal', 'moon', 'picture-in-picture-2', 'maximize-2',
   'repeat', 'repeat-1', 'zoom-in', 'zoom-out', 'image-off', 'circle-question-mark',
+  'eye', 'eye-off', 'minus', 'star', 'chevrons-up-down', 'arrow-up', 'arrow-down', 'list', 'captions', 'maximize', 'minimize', 'wifi-off', 'palette', 'clapperboard', 'delete', 'arrow-big-up',
+  'paperclip', 'send-horizontal', 'hourglass', 'ban',
 ];
 
 const FONTS = [

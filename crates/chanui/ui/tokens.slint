@@ -1,7 +1,13 @@
 // Généré par tokens/generate.mjs depuis tokens/tokens.json. Ne pas modifier à la main.
 import { Palette } from "std-widgets.slint";
 
+/** Display density: normal, compact (mouse only), or tv (seen from the sofa). */
+export enum ChanDensity { normal, compact, tv }
+
 export global ChanTheme {
+    in-out property <ChanDensity> density: normal;
+    out property <float> size-scale: density == ChanDensity.compact ? 0.82 : density == ChanDensity.tv ? 1.3 : 1;
+    out property <float> type-scale: density == ChanDensity.compact ? 1 : density == ChanDensity.tv ? 1.3 : 1;
     in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
     // Les `animate` suivent déjà le réglage « réduire les animations » du système (Slint) ;
     // cette propriété coupe en plus les boucles (indicateur de chargement, squelette).
@@ -58,28 +64,28 @@ export global ChanFont {
 
 export global ChanType {
     out property <string> title1-family: "Nunito";
-    out property <length> title1-size: 32px;
+    out property <length> title1-size: 32px * ChanTheme.type-scale;
     out property <int> title1-weight: 700;
     out property <string> title2-family: "Nunito";
-    out property <length> title2-size: 26px;
+    out property <length> title2-size: 26px * ChanTheme.type-scale;
     out property <int> title2-weight: 700;
     out property <string> title3-family: "Nunito";
-    out property <length> title3-size: 20px;
+    out property <length> title3-size: 20px * ChanTheme.type-scale;
     out property <int> title3-weight: 700;
     out property <string> body-family: "Nunito";
-    out property <length> body-size: 15px;
+    out property <length> body-size: 15px * ChanTheme.type-scale;
     out property <int> body-weight: 400;
     out property <string> body-bold-family: "Nunito";
-    out property <length> body-bold-size: 15px;
+    out property <length> body-bold-size: 15px * ChanTheme.type-scale;
     out property <int> body-bold-weight: 700;
     out property <string> label-family: "Nunito";
-    out property <length> label-size: 14px;
+    out property <length> label-size: 14px * ChanTheme.type-scale;
     out property <int> label-weight: 600;
     out property <string> small-family: "Nunito";
-    out property <length> small-size: 13px;
+    out property <length> small-size: 13px * ChanTheme.type-scale;
     out property <int> small-weight: 400;
     out property <string> mono-family: "JetBrains Mono";
-    out property <length> mono-size: 12px;
+    out property <length> mono-size: 12px * ChanTheme.type-scale;
     out property <int> mono-weight: 400;
 }
 
@@ -103,17 +109,17 @@ export global ChanRadius {
 }
 
 export global ChanSize {
-    out property <length> control-s: 36px;
-    out property <length> control-m: 44px;
-    out property <length> control-l: 52px;
-    out property <length> touch-min: 44px;
-    out property <length> icon-s: 16px;
-    out property <length> icon-m: 18px;
-    out property <length> icon-l: 20px;
-    out property <length> icon-xl: 24px;
+    out property <length> control-s: 36px * ChanTheme.size-scale;
+    out property <length> control-m: 44px * ChanTheme.size-scale;
+    out property <length> control-l: 52px * ChanTheme.size-scale;
+    out property <length> touch-min: 44px * ChanTheme.size-scale;
+    out property <length> icon-s: 16px * ChanTheme.size-scale;
+    out property <length> icon-m: 18px * ChanTheme.size-scale;
+    out property <length> icon-l: 20px * ChanTheme.size-scale;
+    out property <length> icon-xl: 24px * ChanTheme.size-scale;
     out property <length> sidebar-open: 264px;
     out property <length> sidebar-collapsed: 76px;
-    out property <length> sidebar-item: 48px;
+    out property <length> sidebar-item: 48px * ChanTheme.size-scale;
     out property <length> sidebar-gap: 4px;
     out property <length> calendar-cell: 44px;
     out property <length> toast-width: 380px;

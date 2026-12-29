@@ -82,3 +82,35 @@ export global ChanTone {
         return ChanTheme.text-muted;
     }
 }
+
+/** Zone cliquable focusable : Entrée et Espace activent, anneau au focus clavier. */
+export component Pressable {
+    in property <bool> enabled: true;
+    /** Off when a parent handles the keyboard for its children. */
+    in property <bool> focusable: true;
+    in property <length> radius;
+    in property <bool> ring: true;
+    out property <bool> hovered: area.has-hover;
+    out property <bool> pressed: area.pressed;
+    out property <bool> focused: fs.has-focus;
+    out property <bool> keyboard-focus;
+    callback activated();
+    callback key(event: KeyEvent) -> EventResult;
+    forward-focus: fs;
+    @children
+    FocusRing { shown: root.ring && root.keyboard-focus && fs.has-focus; radius: root.radius; }
+    area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : not-allowed;
+        clicked => { root.activated(); }
+    }
+    fs := FocusScope {
+        enabled: root.enabled && root.focusable;
+        focus-on-click: false;
+        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == Key.Space { root.activated(); return accept; }
+            root.key(event)
+        }
+    }
+}

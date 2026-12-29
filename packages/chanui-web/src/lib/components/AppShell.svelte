@@ -13,6 +13,10 @@
     collapsed?: boolean;
     heading?: string;
     brand?: string;
+    /** Place and look of the navigation on wide screens: see `Sidebar`. */
+    side?: 'left' | 'right' | 'top';
+    compact?: boolean;
+    floating?: boolean;
     onselect?: (id: string) => void;
     /** Usually a `TopBar`. */
     topbar?: Snippet;
@@ -26,7 +30,7 @@
   };
 
   let {
-    items, current = $bindable(items[0]?.id), collapsed = $bindable(false), heading, brand, onselect, topbar, player, children,
+    items, current = $bindable(items[0]?.id), collapsed = $bindable(false), heading, brand, side = 'left', compact = false, floating = false, onselect, topbar, player, children,
     as = 'main', height = '100dvh',
   }: Props = $props();
   const id = $props.id();
@@ -51,8 +55,8 @@
 <!-- The width of the shell decides, not the window: it also works inside a frame. -->
 <div class="chanui-shell" style:height>
   <a class="skip" href="#{id}-main" onclick={(e) => { e.preventDefault(); document.getElementById(`${id}-main`)?.focus(); }}>{t('skipToContent')}</a>
-  <div class="layout">
-    <Sidebar {items} bind:current bind:collapsed {heading} {brand} {onselect} />
+  <div class="layout" class:stacked={side === 'top'}>
+    <Sidebar {items} bind:current bind:collapsed {heading} {brand} {side} {compact} {floating} {onselect} />
     <div class="column">
       {@render topbar?.()}
       <svelte:element this={as} id="{id}-main" class="content" tabindex="-1">{@render children()}</svelte:element>
@@ -87,9 +91,13 @@
     height: 100%;
     width: 100%;
   }
+  .stacked {
+    flex-direction: column;
+  }
   .column {
     flex: 1;
     min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
   }

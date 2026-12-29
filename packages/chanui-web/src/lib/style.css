@@ -92,6 +92,16 @@
     border-color var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft),
     box-shadow var(--chanui-motion-duration-press) var(--chanui-motion-easing-soft);
 }
+.chanui-control.has-end {
+  padding-right: calc(var(--chanui-size-control-s) + 8px);
+}
+.chanui-field-end {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  translate: 0 -50%;
+  display: flex;
+}
 .chanui-control::placeholder {
   color: var(--chanui-color-text-muted);
 }

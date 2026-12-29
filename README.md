@@ -11,7 +11,7 @@ ChanUI ships the same components, design tokens and motion in two places:
 
 Both are generated from one file, [`tokens/tokens.json`](tokens/tokens.json), so a colour, a radius or a duration changed there lands everywhere at once. The visual theme is called *Douceur*: soft colours, rounded shapes, Nunito type.
 
-- 63 components: buttons, fields, toasts, navigation, data views, date and time inputs, media libraries and player, forms and settings, status pages, mobile patterns.
+- 100 components: buttons, fields, toasts, navigation, data views, charts, date and time inputs, media libraries, audio and video players, forms, ready-made screens, status pages, mobile patterns.
 - Accessible by default: real elements, visible focus ring, 4.5:1 contrast, 44 px targets, keyboard everywhere.
 - Calm motion: durations and curves from the tokens, no bounce, reduced motion respected.
 - Fully self-hosted: fonts and icons ship with the kit, nothing comes from a CDN.
@@ -72,6 +72,15 @@ For another language, pass an object with the same keys as `en` (see [`src/lib/i
 import { confirm } from '@chanlabs/chanui';
 if (await confirm({ title: 'Delete the library?', confirmLabel: 'Delete', danger: true, requiredText: 'library' })) remove();
 ```
+
+**Undo.** Hide the item, then offer to bring it back. `commit` runs when the toast leaves without “Undo”:
+
+```ts
+import { toastUndo } from '@chanlabs/chanui';
+toastUndo('Playlist deleted', { undo: () => (playlists = before), commit: () => api.delete(id) });
+```
+
+**Density.** Set `data-chanui-density="compact"` on `<html>` for dense desktop screens (36 px controls, mouse only), or `"tv"` for a screen seen from the sofa (controls and text 1.3 times larger).
 
 **Accent from a cover.** The colour is darkened or lightened until it reads at 4.5:1 in both themes. A cover from another domain must be served with CORS headers; otherwise the result is `null` and the theme's accent stays.
 
@@ -137,7 +146,7 @@ The native kit is a folder of `.slint` files ([`crates/chanui/ui`](crates/chanui
 
 [`crates/chanui-example`](crates/chanui-example) is a small app wired exactly this way: `cargo run -p chanui-example`.
 
-**Theme.** `ChanTheme.dark` follows the system. Force it with `app.global::<ChanTheme>().set_dark(true);`.
+**Theme.** `ChanTheme.dark` follows the system. Force it with `app.global::<ChanTheme>().set_dark(true);`. `ChanTheme.density` takes `ChanDensity.compact`, `normal` or `tv`.
 
 **Language.** Built-in text is English. The French translation is in [`crates/chanui/translations/fr/LC_MESSAGES/chanui.po`](crates/chanui/translations/fr/LC_MESSAGES/chanui.po). Slint names translation files after the crate that compiles the `.slint` files, so:
 
@@ -196,7 +205,20 @@ In every language, the theme global is the same: set `ChanTheme.dark` from your 
 - Accent from a cover: give the result of `chanui::accent::dominant` then `readable` to `ChanTheme.custom-accent`, and compute it again when the theme changes.
 - Remote control: Slint does not know where elements are on screen, so in `RemoteScope` down and right go to the next element, up and left to the previous one; `MediaGrid` moves in two dimensions. Connect `move-focus` to `chanui::remote::move_focus`.
 - Gamepad: ChanUI does not read it. Use a crate such as `gilrs` and pass each button to `chanui::remote::press`.
-- The `chanui::data`, `accent`, `media` and `remote` helpers (diff, trend line, tree, colours, lyrics) exist in Rust only; in other languages, compute these values yourself or use the web kit’s `data.ts` as a reference.
+- `Table`: the app sorts the rows (`sorted`) and keeps the checked ones (`row-checked`, `all-checked`); the buttons for them are children.
+- `Chart` and `CodeBlock`: the figures and the coloured lines come from `chanui::data::chart` and `chanui::code::highlight` in Rust.
+- `VideoPlayer`: interface only; the app decodes the video and gives each picture in `frame`.
+- `SettingsPage`: for the search, export `ChanSearch` from your `.slint` file and connect it once: `app.global::<ChanSearch>().on_matches(|text, query| search_key(&text).contains(&search_key(&query)))`.
+- `OnScreenKeyboard`: for the backspace key, export `ChanKeyboard` from your `.slint` file and connect it once: `app.global::<ChanKeyboard>().on_without_last(|text| chanui::text::without_last(&text).into())`. Until then, backspace empties the text.
+- `SplitPane`: Slint has a single place for children, so you place the two panels with `first-size`, `second-start` and `second-size`.
+- `SelectionBar`: place it at the bottom of the list yourself. `HeroBanner`: two buttons at most (`action-text`, `second-text`).
+- `Heatmap`: the app gives the days, starting on a Monday, and the months; `chanui::data::heat_levels` computes the levels.
+- `Waveform`: `chanui::media::peaks` turns samples into bars. `AlphabetRail`: `chanui::text::letters` tells which letters have items.
+- `MonthCalendar`: the app gives the events of the shown month, one entry per day, again each time `month-changed` fires.
+- `RuleBuilder`: the app gives the choices and changes them when another app, event or action is chosen; inserted fields go to the end of the text.
+- `MarqueeText`: does not see the pointer (it would take the clicks of its row); bind `paused` to the hover of the row.
+- Undo and past notifications: `ToastStack` calls `action`, then `dismissed`; the app puts the item back, and fills `NotificationCenter` itself.
+- The `chanui::data`, `code`, `accent`, `media`, `text` and `remote` helpers (diff, chart, trend line, tree, code, colours, lyrics) exist in Rust only; in other languages, compute these values yourself or use the web kit’s `data.ts` as a reference.
 
 ### Slint licence
 
@@ -210,14 +232,24 @@ The same names on web and native, unless noted.
 | --- | --- |
 | Actions and input | `Button`, `TextField`, `TextArea`, `Select`, `Checkbox`, `Radio`, `Switch`, `Spinner` |
 | Feedback | `Toaster` + `toast()` (web) / `ToastStack` (native), `Alert`, `Badge`, `Counter` (native), `ProgressBar`, `Skeleton`, `Tooltip`, `EmptyState` |
-| Navigation | `TopBar`, `Sidebar`, `Tabs`, `Segmented`, `Breadcrumb`, `Pagination`, `Menu`, `Modal`, `CommandPalette` |
-| Content | `Card` (+ `CardButton` native), `List` (web) / `ListFrame`, `ListRow`, `ListText` (native), `Avatar`, `AvatarGroup`, `Table` |
+| Navigation | `TopBar`, `Sidebar` (left or right, names under the icons, floating) and `NavBar` (native) or `side="top"` (web), `Tabs`, `Segmented`, `Breadcrumb`, `Pagination`, `Menu`, `Modal`, `CommandPalette` |
+| Content | `Card` (+ `CardButton` native), `List` (web) / `ListFrame`, `ListRow`, `ListText` (native), `Avatar`, `AvatarGroup` |
 | Interactive | `Accordion`, `ChatBubble`, `DropZone`, `AudioPlayer` |
 | Data | `LogViewer`, `StatCard`, `Gauge`, `FileTree`, `DiffViewer` |
 | Advanced input | `DatePicker` (day or range), `TimeField`, `Stepper`, `Slider` (single, range, steps), `TagInput`, `SortableList` |
 | Library | `MediaCard`, `Combobox` (search in long lists), `FilterChips`, `VirtualList` (web: list or grid) / `VirtualList` and `MediaGrid` (native) |
 | Structure | `AppShell` (sidebar, or bottom tabs when narrow), `Form`, `ConfirmDialog` (+ `confirm()` web), `SettingGroup`, `SettingRow` |
 | Media | `NowPlayingBar`, `Lyrics`, `Lightbox` |
+| Tables and panels | `Table` (sort, checked rows), `Popover`, `Drawer` |
+| Small components | `PasswordField`, `NumberField`, `CopyField`, `Kbd`, `Rating`, `CodeBlock`, `OnScreenKeyboard` (text or digits) |
+| Servers and tasks | `Chart` (bars or line), `Timeline`, `ServiceStatus`, `JobQueue` |
+| Video and rows | `VideoPlayer` (chapters, subtitles, audio tracks), `Carousel` |
+| Full screens | `ProfilePicker`, `SettingsPage` (sections and search), `LibraryView` (search, sort, filters, grid or list), `DetailPage` |
+| Music and requests | `TrackList`, `Waveform`, `HeroBanner`, `RequestStatus` |
+| Messages, panels, long lists | `MessageComposer`, `SplitPane`, `SelectionBar`, `AlphabetRail`, `MarqueeText` |
+| Activity and quick input | `Heatmap`, `SplitButton`, `PinInput`, `InlineEdit` |
+| Planning and automations | `MonthCalendar`, `RuleBuilder` (+ `newRule()` web) |
+| Shared behaviours | `NotificationCenter`, `ConnectionBanner`, `ShortcutsDialog`, `toastUndo()` (web), display density |
 | Pages and mobile | `StatusPage` (404, 500, session expired, access denied, no VPN), `WelcomeScreen`, `ContextMenu`, `BottomTabs`, `BottomSheet`, `Tour`, `QrPairing` |
 
 When in doubt about a component's properties, the gallery and the component's source file are the reference. Moving an existing app over? See [docs/adapting-an-app.md](docs/adapting-an-app.md).

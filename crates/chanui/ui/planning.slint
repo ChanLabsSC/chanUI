@@ -1,0 +1,263 @@
+// Planning and automations: month calendar, rule builder.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Tone, ChanTone, Pressable } from "common.slint";
+import { Button } from "button.slint";
+import { Badge } from "feedback.slint";
+import { TextField, Select } from "fields.slint";
+import { ChanDate, ChanCalendar } from "inputs.slint";
+
+export struct CalendarEntry {
+    title: string,
+    /** Second part in the list of the day: season, format, time… */
+    detail: string,
+    tone: Tone,
+}
+
+export struct CalendarDay {
+    events: [CalendarEntry],
+}
+
+/** Month with its events in the cells, and the ones of the chosen day listed under it. */
+export component MonthCalendar inherits Rectangle {
+    /** Accessible name, e.g. “Releases”. */
+    in property <string> label;
+    /** Days of the shown month: the first entry is the 1st. */
+    in property <[CalendarDay]> days;
+    /** Chosen day; its month is shown. */
+    in-out property <ChanDate> day: root.today;
+    in property <ChanDate> today: { year: 2026, month: 1, day: 1 };
+    /** Another month is shown: give its `days`. */
+    callback month-changed(year: int, month: int);
+    /** An event of the chosen day was clicked; `index` is its place in that day. */
+    callback selected(day: ChanDate, index: int);
+    property <int> offset: ChanCalendar.weekday(root.day.year, root.day.month, 1);
+    property <int> count: ChanCalendar.days-in-month(root.day.year, root.day.month);
+    property <int> rows: Math.ceil((root.offset + root.count) / 7);
+    property <length> column: root.width / 7;
+    property <length> line: 20px * ChanTheme.type-scale;
+    property <length> cell: 46px + 3 * (root.line + 3px);
+    property <bool> keyboard;
+    property <[CalendarEntry]> listed: root.days[root.day.day - 1].events;
+    horizontal-stretch: 1;
+    min-width: 560px;
+    height: layout.preferred-height;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    clip: true;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    forward-focus: fs;
+    function go(next: ChanDate) {
+        let changed = next.month != root.day.month || next.year != root.day.year;
+        root.day = next;
+        if changed { root.month-changed(next.year, next.month); }
+    }
+    layout := VerticalLayout {
+        alignment: start;
+        HorizontalLayout {
+            padding: 12px;
+            padding-left: 20px;
+            spacing: 4px;
+            Text { horizontal-stretch: 1; text: ChanCalendar.month-name(root.day.month) + " " + root.day.year; color: ChanTheme.text; font-size: ChanType.title3-size; font-weight: ChanType.title3-weight; vertical-alignment: center; accessible-live-region: polite; }
+            VerticalLayout { alignment: center; Button { text: @tr("Today"); size: s; variant: secondary; clicked => { root.go(root.today); } } }
+            Button { icon: ChanIcons.chevron-left; label: @tr("Previous month"); variant: ghost; clicked => { root.go(ChanCalendar.add-months(root.day, -1)); } }
+            Button { icon: ChanIcons.chevron-right; label: @tr("Next month"); variant: ghost; clicked => { root.go(ChanCalendar.add-months(root.day, 1)); } }
+        }
+        Rectangle {
+            height: 34px;
+            for name[i] in [@tr("Mon"), @tr("Tue"), @tr("Wed"), @tr("Thu"), @tr("Fri"), @tr("Sat"), @tr("Sun")]: Text { x: i * root.column; width: root.column; text: name; color: ChanTheme.text-muted; font-size: ChanType.small-size; font-weight: ChanType.title3-weight; horizontal-alignment: center; accessible-role: none; }
+        }
+        fs := FocusScope {
+            height: root.rows * root.cell;
+            focus-on-click: false;
+            focus-changed-event(reason) => { root.keyboard = self.has-focus && reason == FocusReason.tab-navigation; }
+            key-pressed(event) => {
+                let weekday = ChanCalendar.weekday(root.day.year, root.day.month, root.day.day);
+                if event.text == Key.LeftArrow { root.go(ChanCalendar.add-days(root.day, -1)); return accept; }
+                if event.text == Key.RightArrow { root.go(ChanCalendar.add-days(root.day, 1)); return accept; }
+                if event.text == Key.UpArrow { root.go(ChanCalendar.add-days(root.day, -7)); return accept; }
+                if event.text == Key.DownArrow { root.go(ChanCalendar.add-days(root.day, 7)); return accept; }
+                if event.text == Key.Home { root.go(ChanCalendar.add-days(root.day, -weekday)); return accept; }
+                if event.text == Key.End { root.go(ChanCalendar.add-days(root.day, 6 - weekday)); return accept; }
+                if event.text == Key.PageUp { root.go(ChanCalendar.add-months(root.day, -1)); return accept; }
+                if event.text == Key.PageDown { root.go(ChanCalendar.add-months(root.day, 1)); return accept; }
+                reject
+            }
+            for i in root.rows * 7: Rectangle {
+                property <int> d: i - root.offset + 1;
+                property <bool> valid: self.d >= 1 && self.d <= root.count;
+                property <bool> chosen: self.valid && self.d == root.day.day;
+                property <ChanDate> date: { year: root.day.year, month: root.day.month, day: self.d };
+                property <bool> today: self.valid && ChanCalendar.key(self.date) == ChanCalendar.key(root.today);
+                property <[CalendarEntry]> events: root.days[self.d - 1].events;
+                x: Math.mod(i, 7) * root.column;
+                y: Math.floor(i / 7) * root.cell;
+                width: root.column;
+                height: root.cell;
+                background: self.chosen ? ChanTheme.accent-soft : !self.valid || area.has-hover ? ChanTheme.sunken : transparent;
+                Rectangle { y: 0; height: 1px; background: ChanTheme.border; }
+                if Math.mod(i, 7) > 0: Rectangle { x: 0; width: 1px; background: ChanTheme.border; }
+                area := TouchArea { enabled: valid; mouse-cursor: pointer; clicked => { root.go(date); } }
+                if valid: Rectangle {
+                    accessible-role: button;
+                    accessible-label: ChanCalendar.long(date) + (events.length > 0 ? ", " + @tr("Events: {}", events.length) : "");
+                    accessible-item-selected: chosen;
+                    accessible-action-default => { root.go(date); }
+                    Rectangle {
+                        x: 6px;
+                        y: 6px;
+                        width: 28px * ChanTheme.type-scale;
+                        height: self.width;
+                        border-radius: self.width / 2;
+                        background: today ? ChanTheme.accent : transparent;
+                        Text { text: d; color: today ? ChanTheme.on-accent : ChanTheme.text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; accessible-role: none; }
+                    }
+                    for entry[k] in events: Rectangle {
+                        // Two events, then “+2”.
+                        visible: k < 2;
+                        x: 6px;
+                        y: 12px + 28px * ChanTheme.type-scale + k * (root.line + 3px);
+                        width: parent.width - 12px;
+                        height: root.line;
+                        border-radius: 6px;
+                        // The accent chip would melt into the chosen day.
+                        background: chosen && entry.tone == Tone.accent ? ChanTheme.surface : ChanTone.background(entry.tone);
+                        Text { x: 8px; width: parent.width - 16px; text: entry.title; color: entry.tone == Tone.neutral ? ChanTheme.text : ChanTone.foreground(entry.tone); font-size: ChanType.small-size; overflow: elide; accessible-role: none; }
+                    }
+                    if events.length > 2: Text { x: 14px; y: 12px + 28px * ChanTheme.type-scale + 2 * (root.line + 3px); text: "+" + (events.length - 2); color: ChanTheme.text-muted; font-size: ChanType.small-size; accessible-role: none; }
+                }
+                if chosen && root.keyboard && fs.has-focus: Rectangle { border-width: 2px; border-color: ChanTheme.accent; }
+            }
+        }
+        Rectangle { height: 1px; background: ChanTheme.border; }
+        VerticalLayout {
+            padding: 16px;
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 4px;
+            HorizontalLayout { padding-left: 12px; Text { text: ChanCalendar.long(root.day); color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; } }
+            if root.listed.length == 0: HorizontalLayout { padding-left: 12px; Text { height: ChanSize.touch-min; text: @tr("Nothing on this day"); color: ChanTheme.text-muted; font-size: ChanType.body-size; vertical-alignment: center; } }
+            for entry[k] in root.listed: Pressable {
+                height: ChanSize.touch-min;
+                radius: ChanRadius.field;
+                accessible-role: button;
+                accessible-label: entry.title;
+                accessible-description: entry.detail;
+                accessible-action-default => { root.selected(root.day, k); }
+                activated => { root.selected(root.day, k); }
+                Rectangle { border-radius: ChanRadius.field; background: parent.hovered ? ChanTheme.sunken : transparent; }
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 12px;
+                    Text { horizontal-stretch: 1; min-width: 0px; text: entry.title; color: ChanTheme.text; font-size: ChanType.body-size; vertical-alignment: center; overflow: elide; accessible-role: none; }
+                    if entry.detail != "": VerticalLayout { alignment: center; Badge { text: entry.detail; tone: entry.tone; } }
+                }
+            }
+        }
+    }
+}
+
+export struct RuleField {
+    label: string,
+    value: string,
+    help: string,
+    optional: bool,
+}
+
+component RulePart inherits HorizontalLayout {
+    in property <string> word;
+    padding: 20px;
+    spacing: 16px;
+    Text { width: 72px * ChanTheme.type-scale; text: root.word; color: ChanTheme.text; font-size: ChanType.title3-size; font-weight: ChanType.title3-weight; }
+    @children
+}
+
+/**
+ * “When… if… then…”. The app gives the choices, and changes them when `source-changed`, `event-changed`, `target-changed`
+ * or `action-changed` fires: another event has other `fields`, another action has other `params`.
+ */
+export component RuleBuilder inherits Rectangle {
+    /** Accessible name, e.g. “New automation”. */
+    in property <string> label;
+    in property <[string]> sources;
+    in-out property <int> source-index;
+    in property <[string]> events;
+    in-out property <int> event-index;
+    /** What the event tells, usable in the condition and, as `{Field}`, in the parameters. */
+    in property <[string]> fields;
+    /** -1: no condition. */
+    in-out property <int> field-index: -1;
+    in-out property <string> field-value;
+    in property <[string]> targets;
+    in-out property <int> target-index;
+    in property <[string]> actions;
+    in-out property <int> action-index;
+    /** Parameters of the action; `value` is changed here as they are written. */
+    in-out property <[RuleField]> params;
+    callback source-changed(index: int);
+    callback event-changed(index: int);
+    callback target-changed(index: int);
+    callback action-changed(index: int);
+    property <int> writing;
+    property <int> insertions;
+    horizontal-stretch: 1;
+    min-width: 480px;
+    height: layout.preferred-height;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    accessible-role: groupbox;
+    accessible-label: root.label;
+    function forget() { root.field-index = -1; root.field-value = ""; }
+    layout := VerticalLayout {
+        alignment: start;
+        RulePart {
+            word: @tr("When");
+            Select { label: @tr("In"); options: root.sources; current-index <=> root.source-index; selected(i) => { root.forget(); root.event-index = 0; root.source-changed(i); } }
+            Select { label: @tr("This happens"); options: root.events; current-index <=> root.event-index; selected(i) => { root.forget(); root.event-changed(i); } }
+        }
+        if root.fields.length > 0: Rectangle { height: 1px; background: ChanTheme.border; }
+        if root.fields.length > 0: RulePart {
+            word: @tr("If");
+            if root.field-index < 0: Text { horizontal-stretch: 1; text: @tr("Every time"); color: ChanTheme.text-muted; font-size: ChanType.label-size; vertical-alignment: center; }
+            if root.field-index < 0: Button { text: @tr("Add a condition"); size: s; variant: secondary; icon: ChanIcons.plus; clicked => { root.field-index = 0; } }
+            if root.field-index >= 0: Select { label: @tr("Field"); options: root.fields; current-index <=> root.field-index; }
+            if root.field-index >= 0: TextField { label: @tr("Is equal to"); text <=> root.field-value; }
+            if root.field-index >= 0: VerticalLayout { alignment: end; Button { icon: ChanIcons.x; label: @tr("Remove the condition"); variant: ghost; clicked => { root.forget(); } } }
+        }
+        Rectangle { height: 1px; background: ChanTheme.border; }
+        RulePart {
+            word: @tr("Then");
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 16px;
+                HorizontalLayout {
+                    spacing: 16px;
+                    Select { label: @tr("With"); options: root.targets; current-index <=> root.target-index; selected(i) => { root.writing = 0; root.action-index = 0; root.target-changed(i); } }
+                    Select { label: @tr("Do this"); options: root.actions; current-index <=> root.action-index; selected(i) => { root.writing = 0; root.action-changed(i); } }
+                }
+                for param[i] in root.params: TextField {
+                    property <bool> writing: self.focused;
+                    label: param.optional ? @tr("{} (optional)", param.label) : param.label;
+                    help: param.help;
+                    text <=> param.value;
+                    changed writing => { if self.writing { root.writing = i; } }
+                    property <int> insertions: root.insertions;
+                    changed insertions => { if i == root.writing { self.focus-end(); } }
+                }
+                if root.params.length > 0 && root.fields.length > 0: HorizontalLayout {
+                    alignment: start;
+                    spacing: 8px;
+                    Text { text: @tr("Insert from the event"); color: ChanTheme.text-muted; font-size: ChanType.label-size; vertical-alignment: center; }
+                    // Added at the end of the last parameter that was being written.
+                    for field in root.fields: Button { text: field; size: s; variant: secondary; clicked => { root.params[root.writing].value += "{" + field + "}"; root.insertions += 1; } }
+                }
+            }
+        }
+    }
+}

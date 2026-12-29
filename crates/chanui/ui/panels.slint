@@ -1,0 +1,232 @@
+// Panels: popover, drawer, list of keyboard shortcuts.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { Icon, Pressable } from "common.slint";
+import { Button } from "button.slint";
+import { Kbd } from "small.slint";
+
+/** Button that opens a small panel with free content. Escape or a click outside closes it. */
+export component Popover {
+    /** Name of the panel, and text of the button. */
+    in property <string> label;
+    /** Icon alone instead of the text (the label stays the accessible name). */
+    in property <image> icon;
+    in property <bool> align-end;
+    /** Opens upwards. */
+    in property <bool> above;
+    in property <length> panel-width: 320px;
+    out property <bool> is-open: popup.is-open;
+    callback opened();
+    callback closed();
+    property <bool> icon-only: root.icon.width > 0;
+    horizontal-stretch: 0;
+    width: root.icon-only ? ChanSize.control-m : row.preferred-width;
+    height: ChanSize.control-m;
+    forward-focus: trigger;
+    changed is-open => { if self.is-open { root.opened(); } else { root.closed(); } }
+    public function open() { popup.show(); }
+    public function close() {
+        popup.close();
+        trigger.focus();
+    }
+    trigger := Pressable {
+        width: root.width;
+        height: root.height;
+        radius: root.height / 2;
+        accessible-role: button;
+        accessible-label: root.label;
+        accessible-expandable: true;
+        accessible-expanded: root.is-open;
+        accessible-action-default => { popup.show(); }
+        activated => { popup.show(); }
+        Rectangle {
+            border-radius: self.height / 2;
+            border-width: root.icon-only ? 0 : 1px;
+            border-color: ChanTheme.border-strong;
+            background: trigger.hovered || root.is-open ? ChanTheme.active : root.icon-only ? transparent : ChanTheme.surface;
+        }
+        row := HorizontalLayout {
+            padding-left: root.icon-only ? 0 : 20px;
+            padding-right: root.icon-only ? 0 : 16px;
+            spacing: 8px;
+            alignment: center;
+            if root.icon-only: VerticalLayout { alignment: center; Icon { source: root.icon; } }
+            if !root.icon-only: Text { text: root.label; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; vertical-alignment: center; accessible-role: none; }
+            if !root.icon-only: VerticalLayout { alignment: center; Icon { source: ChanIcons.chevron-down; size: ChanSize.icon-s; } }
+        }
+    }
+    popup := PopupWindow {
+        x: root.align-end ? root.width - root.panel-width : 0;
+        y: root.above ? -content.preferred-height - 8px : root.height + 8px;
+        width: root.panel-width;
+        height: content.preferred-height;
+        close-policy: close-on-click-outside;
+        init => { keys.focus(); }
+        // Around everything: Escape works whatever has the focus inside.
+        keys := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape { root.close(); return accept; }
+                reject
+            }
+            Rectangle {
+                border-radius: ChanRadius.card;
+                border-width: 1px;
+                border-color: ChanTheme.border;
+                background: ChanTheme.surface;
+                drop-shadow-offset-y: ChanTheme.shadow-popover-y;
+                drop-shadow-blur: ChanTheme.shadow-popover-blur;
+                drop-shadow-color: ChanTheme.shadow-popover-color;
+                accessible-role: groupbox;
+                accessible-label: root.label;
+                content := VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    @children
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Side panel for a detail, without leaving the list. Place it as a direct child of the window, then call `open()`.
+ * The content scrolls when it is taller than the window.
+ */
+export component Drawer {
+    in property <string> title;
+    in property <string> description;
+    in property <length> panel-width: 440px;
+    callback closed();
+    width: 100%;
+    height: 100%;
+    property <bool> shown;
+    property <bool> closing;
+    public function open() {
+        root.shown = false;
+        popup.show();
+    }
+    public function close() { root.closing = true; }
+
+    popup := PopupWindow {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        close-policy: no-auto-close;
+        init => { keys.focus(); }
+        Timer { interval: 1ms; running: !root.shown && !root.closing; triggered => { root.shown = true; } }
+        Timer {
+            interval: Math.max(ChanMotion.duration-base, 1ms);
+            running: root.closing;
+            triggered => {
+                root.closing = false;
+                root.shown = false;
+                popup.close();
+                root.closed();
+            }
+        }
+        property <bool> visible-now: root.shown && !root.closing;
+        keys := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape { root.close(); return accept; }
+                reject
+            }
+            Rectangle {
+                background: ChanTheme.shadow-overlay;
+                opacity: popup.visible-now ? 1 : 0;
+                animate opacity {
+                    duration: popup.visible-now ? ChanMotion.duration-slow : ChanMotion.duration-base;
+                    easing: popup.visible-now ? ChanMotion.easing-enter : ChanMotion.easing-exit;
+                }
+                TouchArea { clicked => { root.close(); } }
+            }
+            Rectangle {
+                width: Math.min(root.panel-width, root.width - 32px);
+                height: root.height;
+                x: root.width - (popup.visible-now ? self.width : 0px);
+                animate x {
+                    duration: popup.visible-now ? ChanMotion.duration-slow : ChanMotion.duration-base;
+                    easing: popup.visible-now ? ChanMotion.easing-enter : ChanMotion.easing-exit;
+                }
+                border-top-left-radius: ChanRadius.window;
+                border-bottom-left-radius: ChanRadius.window;
+                border-width: 1px;
+                border-color: ChanTheme.border;
+                background: ChanTheme.surface;
+                drop-shadow-blur: ChanTheme.shadow-popover-blur;
+                drop-shadow-color: ChanTheme.shadow-popover-color;
+                accessible-role: groupbox;
+                accessible-label: root.title;
+                accessible-description: root.description;
+                TouchArea { }
+                VerticalLayout {
+                    HorizontalLayout {
+                        padding: 16px;
+                        padding-left: 24px;
+                        padding-bottom: 12px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: root.title; color: ChanTheme.text; font-size: ChanType.title3-size; font-weight: ChanType.title3-weight; wrap: word-wrap; accessible-role: none; }
+                            if root.description != "": Text { text: root.description; color: ChanTheme.text-muted; font-size: ChanType.small-size; wrap: word-wrap; accessible-role: none; }
+                        }
+                        VerticalLayout {
+                            alignment: start;
+                            Button { icon: ChanIcons.x; label: @tr("Close"); variant: ghost; clicked => { root.close(); } }
+                        }
+                    }
+                    Flickable {
+                        vertical-stretch: 1;
+                        content-height: body.preferred-height;
+                        body := VerticalLayout {
+                            alignment: start;
+                            padding: 24px;
+                            padding-top: 8px;
+                            spacing: 16px;
+                            @children
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export struct ShortcutEntry {
+    /** Title written before the entry; empty: same group as the previous one. */
+    group: string,
+    label: string,
+    keys: [string],
+}
+
+/** Every keyboard shortcut of the app. Place it as a direct child of the window; the app calls `open()`, usually on “?”. */
+export component ShortcutsDialog {
+    in property <[ShortcutEntry]> shortcuts;
+    width: 100%;
+    height: 100%;
+    public function open() { drawer.open(); }
+    public function close() { drawer.close(); }
+    drawer := Drawer {
+        title: @tr("Keyboard shortcuts");
+        VerticalLayout {
+            for entry[i] in root.shortcuts: VerticalLayout {
+                if entry.group != "": Text {
+                    height: self.preferred-height + (i == 0 ? 6px : 22px);
+                    text: entry.group;
+                    color: ChanTheme.text-muted;
+                    font-size: ChanType.small-size;
+                    font-weight: ChanType.title3-weight;
+                    vertical-alignment: center;
+                }
+                HorizontalLayout {
+                    height: 36px * ChanTheme.type-scale;
+                    spacing: 16px;
+                    Text { horizontal-stretch: 1; text: entry.label; color: ChanTheme.text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; vertical-alignment: center; overflow: elide; }
+                    VerticalLayout { alignment: center; Kbd { keys: entry.keys; } }
+                }
+            }
+        }
+    }
+}

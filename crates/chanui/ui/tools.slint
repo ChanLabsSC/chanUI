@@ -1,0 +1,678 @@
+// Messages, panels, long lists and quick input.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon, Pressable } from "common.slint";
+import { Button, ButtonVariant } from "button.slint";
+import { IconButton } from "feedback.slint";
+import { FieldFrame, FieldBox } from "fields.slint";
+import { MenuEntry, Menu } from "navigation.slint";
+
+/** Field of a chat: grows with the text. Enter sends, Shift+Enter starts a new line. */
+export component MessageComposer {
+    /** Accessible name, e.g. “Message to Mira”. */
+    in property <string> label;
+    in-out property <string> text;
+    in property <string> placeholder: @tr("Write a message…");
+    /** Names of the attached files. The app fills the list after `attach` and empties it after `sent`. */
+    in property <[string]> files;
+    in property <bool> attachments;
+    /** Names of the people writing. */
+    in property <[string]> typing;
+    in property <bool> enabled: true;
+    /** The field is emptied right after; set `text` again if the message could not leave. */
+    callback sent(text: string);
+    callback attach();
+    callback file-removed(index: int);
+    property <bool> ready: root.enabled && (root.text != "" || root.files.length > 0);
+    property <length> line: 21px * ChanTheme.type-scale;
+    horizontal-stretch: 1;
+    min-width: 240px;
+    forward-focus: input;
+    function send() {
+        if !root.ready { return; }
+        let message = root.text;
+        root.text = "";
+        root.sent(message);
+        input.focus();
+    }
+    VerticalLayout {
+        alignment: start;
+        spacing: 4px;
+        // Always takes its line, so the field does not jump when someone starts writing.
+        HorizontalLayout {
+            padding-left: 12px;
+            Text {
+                height: root.line;
+                text: root.typing.length == 0 ? "" : root.typing.length == 1 ? @tr("{} is typing…", root.typing[0]) : root.typing.length == 2 ? @tr("{} and {} are typing…", root.typing[0], root.typing[1]) : @tr("Several people are typing…");
+                color: ChanTheme.text-muted;
+                font-size: ChanType.small-size;
+                overflow: elide;
+                vertical-alignment: center;
+                accessible-live-region: polite;
+            }
+        }
+        FieldBox {
+            border-radius: ChanRadius.window;
+            focused: input.has-focus;
+            hovered: area.has-hover;
+            enabled: root.enabled;
+            area := TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+            VerticalLayout {
+                padding: 6px;
+                spacing: 6px;
+                for file[i] in root.files: HorizontalLayout {
+                    alignment: start;
+                    Rectangle {
+                        border-radius: self.height / 2;
+                        background: ChanTheme.active;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            Text { max-width: 260px; text: file; color: ChanTheme.text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; vertical-alignment: center; overflow: elide; }
+                            IconButton { size: ChanSize.control-s; icon: ChanIcons.x; label: @tr("Remove {}", file); clicked => { root.file-removed(i); input.focus(); } }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 4px;
+                    if root.attachments: VerticalLayout { alignment: end; Button { size: s; variant: ghost; icon: ChanIcons.paperclip; label: @tr("Attach files"); enabled: root.enabled; clicked => { root.attach(); } } }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: Math.clamp(input.preferred-height + 12px, ChanSize.control-s, 160px);
+                        clip: true;
+                        Text { x: 8px; width: parent.width - 16px; text: root.placeholder; visible: root.text == ""; color: ChanTheme.text-muted; font-size: ChanType.body-size; overflow: elide; accessible-role: none; }
+                        flick := Flickable {
+                            y: (parent.height - self.height) / 2;
+                            height: Math.min(input.preferred-height, parent.height - 12px);
+                            content-width: self.width;
+                            content-height: input.preferred-height;
+                            input := TextInput {
+                                x: 8px;
+                                width: flick.width - 16px;
+                                height: self.preferred-height;
+                                text <=> root.text;
+                                enabled: root.enabled;
+                                single-line: false;
+                                wrap: word-wrap;
+                                color: ChanTheme.text;
+                                selection-background-color: ChanTheme.accent-soft;
+                                selection-foreground-color: ChanTheme.text;
+                                font-size: ChanType.body-size;
+                                accessible-label: root.label;
+                                accessible-placeholder-text: root.placeholder;
+                                cursor-position-changed(at) => {
+                                    if at.y + flick.content-y < 0px { flick.content-y = -at.y; }
+                                    else if at.y + root.line + flick.content-y > flick.height { flick.content-y = Math.min(0px, flick.height - at.y - root.line); }
+                                }
+                                key-pressed(event) => {
+                                    if event.text == Key.Return && !event.modifiers.shift { root.send(); return accept; }
+                                    reject
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout { alignment: end; Button { size: s; icon: ChanIcons.send-horizontal; label: @tr("Send"); enabled: root.ready; clicked => { root.send(); } } }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Two panels and a divider to drag. Place the panels yourself, with the sizes it gives:
+ *
+ *     split := SplitPane {
+ *         Rectangle { x: 0; width: split.first-size; }
+ *         Rectangle { x: split.second-start; width: split.second-size; }
+ *     }
+ *
+ * With `vertical`, use `y` and `height` instead.
+ */
+export component SplitPane inherits Rectangle {
+    /** Accessible name of the divider, e.g. “Width of the queue”. */
+    in property <string> label;
+    /** Share of the first panel, in percent. */
+    in-out property <float> size: 50;
+    in property <float> minimum: 20;
+    in property <float> maximum: 80;
+    in property <float> default-size: 50;
+    /** One panel above the other. */
+    in property <bool> vertical;
+    /** The divider was released: the moment to save the size. */
+    callback resized(size: float);
+    property <length> whole: root.vertical ? root.height : root.width;
+    out property <length> first-size: root.whole * Math.clamp(root.size, root.minimum, root.maximum) / 100;
+    out property <length> second-start: root.first-size + 1px;
+    out property <length> second-size: root.whole - root.second-start;
+    property <bool> keyboard;
+    property <bool> lit: area.has-hover || area.pressed || (root.keyboard && fs.has-focus);
+    function set(size: float) {
+        root.size = Math.clamp(size, root.minimum, root.maximum);
+        root.resized(root.size);
+    }
+    @children
+    Rectangle {
+        x: root.vertical ? 0px : root.first-size - 8px;
+        y: root.vertical ? root.first-size - 8px : 0px;
+        width: root.vertical ? root.width : 17px;
+        height: root.vertical ? 17px : root.height;
+        accessible-role: slider;
+        accessible-label: root.label;
+        accessible-value: Math.round(root.size);
+        accessible-value-minimum: root.minimum;
+        accessible-value-maximum: root.maximum;
+        accessible-action-increment => { root.set(root.size + 5); }
+        accessible-action-decrement => { root.set(root.size - 5); }
+        Rectangle { width: root.vertical ? parent.width : 1px; height: root.vertical ? 1px : parent.height; background: ChanTheme.border-strong; }
+        Rectangle {
+            width: root.vertical ? 36px : 5px;
+            height: root.vertical ? 5px : 36px;
+            border-radius: 2.5px;
+            background: root.lit ? ChanTheme.accent : ChanTheme.border-strong;
+            animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+            FocusRing { shown: root.keyboard && fs.has-focus; radius: 2.5px; }
+        }
+        area := TouchArea {
+            mouse-cursor: root.vertical ? MouseCursor.ns-resize : MouseCursor.ew-resize;
+            moved => {
+                if self.pressed && root.whole > 0px {
+                    let at = root.vertical ? self.absolute-position.y + self.mouse-y - root.absolute-position.y : self.absolute-position.x + self.mouse-x - root.absolute-position.x;
+                    root.size = Math.clamp(at / root.whole * 100, root.minimum, root.maximum);
+                }
+            }
+            pointer-event(event) => { if event.kind == PointerEventKind.up { root.resized(root.size); } }
+            double-clicked => { root.set(root.default-size); }
+        }
+        fs := FocusScope {
+            focus-on-click: false;
+            focus-changed-event(reason) => { root.keyboard = self.has-focus && reason == FocusReason.tab-navigation; }
+            key-pressed(event) => {
+                if event.text == (root.vertical ? Key.UpArrow : Key.LeftArrow) { root.set(root.size - 5); return accept; }
+                if event.text == (root.vertical ? Key.DownArrow : Key.RightArrow) { root.set(root.size + 5); return accept; }
+                if event.text == Key.Home { root.set(root.minimum); return accept; }
+                if event.text == Key.End { root.set(root.maximum); return accept; }
+                reject
+            }
+        }
+    }
+}
+
+/** Main action, and an arrow for the other ways to do it. */
+export component SplitButton {
+    in property <string> text;
+    in property <image> icon;
+    in property <[MenuEntry]> items;
+    /** Name of the arrow button. */
+    in property <string> menu-label: @tr("More actions");
+    /** `primary` or `secondary`. */
+    in property <ButtonVariant> variant: primary;
+    in property <bool> enabled: true;
+    callback clicked();
+    callback activated(index: int);
+    property <bool> plain: root.variant == ButtonVariant.secondary;
+    property <color> bg: root.plain ? ChanTheme.surface : ChanTheme.accent;
+    property <color> bg-hover: root.plain ? ChanTheme.active : ChanTheme.accent-hover;
+    property <color> fg: root.plain ? ChanTheme.text : ChanTheme.on-accent;
+    property <length> round: root.height / 2;
+    height: ChanSize.control-m;
+    width: content.preferred-width + 1px + arrow.width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    opacity: root.enabled ? 1 : 0.45;
+    forward-focus: main;
+    main := Pressable {
+        x: 0;
+        y: 0;
+        width: content.preferred-width;
+        height: root.height;
+        radius: root.round;
+        enabled: root.enabled;
+        accessible-role: button;
+        accessible-label: root.text;
+        accessible-enabled: root.enabled;
+        accessible-action-default => { root.clicked(); }
+        activated => { root.clicked(); }
+        Rectangle {
+            border-top-left-radius: root.round;
+            border-bottom-left-radius: root.round;
+            border-width: root.plain ? 1px : 0;
+            border-color: ChanTheme.border-strong;
+            background: main.pressed ? root.bg-hover.darker(12%) : main.hovered ? root.bg-hover : root.bg;
+            animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+        }
+        content := HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 16px;
+            spacing: 8px;
+            if root.icon.width > 0: Icon { y: (parent.height - self.height) / 2; source: root.icon; color: root.fg; }
+            Text { text: root.text; color: root.fg; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; vertical-alignment: center; accessible-role: none; }
+        }
+    }
+    Rectangle {
+        x: root.width - self.width;
+        width: arrow.width;
+        border-top-right-radius: root.round;
+        border-bottom-right-radius: root.round;
+        border-width: root.plain ? 1px : 0;
+        border-color: ChanTheme.border-strong;
+        background: arrow.lit ? root.bg-hover : root.bg;
+        arrow := Menu {
+            icon: ChanIcons.chevron-down;
+            icon-color: root.fg;
+            hover-color: transparent;
+            enabled: root.enabled;
+            label: root.menu-label;
+            align-end: true;
+            items: root.items;
+            activated(i) => { root.activated(i); }
+        }
+    }
+}
+
+/** What to do with the checked items. Place it at the bottom of the list; it only shows from one item. The buttons are its children. */
+export component SelectionBar {
+    in property <int> count;
+    /** Items that can be selected; 0 hides “Select all”. */
+    in property <int> total;
+    callback cleared();
+    callback all-selected();
+    property <bool> shown: root.count > 0;
+    visible: root.shown;
+    horizontal-stretch: 0;
+    width: bar.preferred-width;
+    height: ChanSize.control-s + 18px;
+    accessible-role: groupbox;
+    accessible-label: @tr("{} selected", root.count);
+    accessible-live-region: polite;
+    Rectangle {
+        y: root.shown ? 0px : 14px;
+        opacity: root.shown ? 1 : 0;
+        animate y, opacity { duration: root.shown ? ChanMotion.duration-base : 0ms; easing: ChanMotion.easing-enter; }
+        border-radius: ChanRadius.window;
+        border-width: 1px;
+        border-color: ChanTheme.border;
+        background: ChanTheme.surface;
+        drop-shadow-offset-y: ChanTheme.shadow-popover-y;
+        drop-shadow-blur: ChanTheme.shadow-popover-blur;
+        drop-shadow-color: ChanTheme.shadow-popover-color;
+        bar := HorizontalLayout {
+            padding: 9px;
+            spacing: 8px;
+            Button { size: s; variant: ghost; icon: ChanIcons.x; label: @tr("Clear selection"); clicked => { root.cleared(); } }
+            Text { text: @tr("{} selected", root.count); color: ChanTheme.text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; vertical-alignment: center; accessible-role: none; }
+            if root.count < root.total: Button { size: s; variant: ghost; text: @tr("Select all ({})", root.total); clicked => { root.all-selected(); } }
+            @children
+        }
+    }
+}
+
+/** “#”, then A to Z, on the side of a long list: click, slide, or use the arrows. */
+export component AlphabetRail {
+    in property <string> label: @tr("Jump to a letter");
+    /** 27 values, “#” first: does the letter have items? See `chanui::text::letters`. */
+    in property <[bool]> present;
+    /** Letter at the top of the list: 0 for “#”, 1 for A… */
+    in property <int> current-index;
+    /** Scroll your list to the first item of this letter. */
+    callback selected(index: int);
+    property <[string]> names: ["#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"];
+    property <length> cell: root.height / 27;
+    property <int> cursor;
+    property <int> last: -1;
+    property <bool> keyboard;
+    width: ChanSize.touch-min;
+    min-height: 405px;
+    horizontal-stretch: 0;
+    vertical-stretch: 1;
+    forward-focus: fs;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: root.names[root.current-index];
+    accessible-action-increment => { root.go(root.current-index + 1); }
+    accessible-action-decrement => { root.go(root.current-index - 1); }
+    function go(index: int) {
+        root.cursor = Math.clamp(index, 0, 26);
+        if root.present[root.cursor] { root.selected(root.cursor); }
+    }
+    for name[i] in root.names: Rectangle {
+        y: i * root.cell;
+        height: root.cell;
+        accessible-role: button;
+        accessible-label: name;
+        accessible-enabled: root.present[i];
+        accessible-action-default => { root.go(i); }
+        Rectangle {
+            width: 22px;
+            height: 15px;
+            border-radius: 7.5px;
+            background: i == root.current-index ? ChanTheme.accent : transparent;
+            FocusRing { shown: root.keyboard && fs.has-focus && i == root.cursor; radius: 7.5px; }
+            Text {
+                text: name;
+                color: i == root.current-index ? ChanTheme.on-accent : ChanTheme.text-muted;
+                opacity: root.present[i] ? 1 : 0.35;
+                font-size: 11px;
+                font-weight: ChanType.title3-weight;
+                accessible-role: none;
+            }
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        // Slides along the letters without lifting the finger.
+        function follow() {
+            let index = Math.clamp(Math.floor(self.mouse-y / root.cell), 0, 26);
+            if index != root.last { root.last = index; root.go(index); }
+        }
+        pointer-event(event) => { if event.kind == PointerEventKind.down { root.last = -1; self.follow(); } }
+        moved => { if self.pressed { self.follow(); } }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => {
+            root.keyboard = self.has-focus && reason == FocusReason.tab-navigation;
+            root.cursor = root.current-index;
+        }
+        key-pressed(event) => {
+            if event.text == Key.DownArrow && root.cursor < 26 { root.go(root.cursor + 1); return accept; }
+            if event.text == Key.UpArrow && root.cursor > 0 { root.go(root.cursor - 1); return accept; }
+            if event.text == Key.Home { root.go(0); return accept; }
+            if event.text == Key.End { root.go(26); return accept; }
+            reject
+        }
+    }
+}
+
+/** One line that glides to its end and back when it is too long. */
+export component MarqueeText inherits Rectangle {
+    in property <string> text;
+    /** Off: cut with “…”, e.g. while a row of a TV menu does not have the focus. */
+    in property <bool> active: true;
+    /** Holds the text still, e.g. while the pointer is on the row. */
+    in property <bool> paused;
+    in property <color> text-color: ChanTheme.text;
+    in property <length> font-size: ChanType.body-bold-size;
+    in property <int> font-weight: ChanType.body-bold-weight;
+    property <length> hidden: Math.max(0px, full.preferred-width - root.width);
+    property <bool> moving: root.active && root.hidden > 1px && !ChanTheme.reduced-motion;
+    // One way: 40 px per second, and a wait at both ends.
+    property <duration> way: root.hidden / 40px * 1.6s + 2s;
+    property <duration> held;
+    property <duration> skipped;
+    property <float> lap: root.moving ? Math.mod((root.paused ? root.held : animation-tick()) - root.skipped, 2 * root.way) / root.way : 0;
+    property <float> along: Math.clamp(((root.lap < 1 ? root.lap : 2 - root.lap) - 0.18) / 0.64, 0, 1);
+    min-width: 0px;
+    horizontal-stretch: 1;
+    height: full.preferred-height;
+    clip: true;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    changed moving => { root.skipped = animation-tick(); }
+    changed paused => { if root.paused { root.held = animation-tick(); } else { root.skipped += animation-tick() - root.held; } }
+    Text { visible: !root.moving; width: 100%; text: root.text; color: root.text-color; font-size: root.font-size; font-weight: root.font-weight; overflow: elide; accessible-role: none; }
+    full := Text {
+        visible: root.moving;
+        x: -root.hidden * root.along * root.along * (3 - 2 * root.along);
+        width: self.preferred-width;
+        text: root.text;
+        color: root.text-color;
+        font-size: root.font-size;
+        font-weight: root.font-weight;
+        accessible-role: none;
+    }
+}
+
+export struct HeatEntry {
+    /** Day and value as they are written, e.g. “28 December: 3 h”. */
+    label: string,
+    /** 0 (nothing) to 4 (the highest): see `chanui::data::heat_levels`. */
+    level: int,
+}
+
+export struct HeatMonth {
+    label: string,
+    /** Column of the week it starts in, from 0. */
+    week: int,
+}
+
+/** Activity by day, one column per week. The columns narrow to fit the width. */
+export component Heatmap inherits Rectangle {
+    in property <string> title;
+    /** One entry per day, without holes; the first one is a Monday. */
+    in property <[HeatEntry]> days;
+    in property <[HeatMonth]> months;
+    property <int> weeks: Math.max(1, Math.ceil(root.days.length / 7));
+    property <length> cell: Math.min(20px, plot.width / root.weeks);
+    property <int> active: -1;
+    property <bool> keyboard;
+    pure function tint(level: int) -> color {
+        return level <= 0 ? ChanTheme.active : level == 1 ? ChanTheme.accent.mix(ChanTheme.surface, 0.3) : level == 2 ? ChanTheme.accent.mix(ChanTheme.surface, 0.52)
+            : level == 3 ? ChanTheme.accent.mix(ChanTheme.surface, 0.76) : ChanTheme.accent;
+    }
+    horizontal-stretch: 1;
+    min-width: 320px;
+    height: layout.preferred-height;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    accessible-role: groupbox;
+    accessible-label: root.title;
+    accessible-description: root.active >= 0 ? root.days[root.active].label : "";
+    forward-focus: fs;
+    function go(index: int) { root.active = Math.clamp(index, 0, root.days.length - 1); }
+    layout := VerticalLayout {
+        padding: 20px;
+        spacing: 12px;
+        alignment: start;
+        Text { text: root.title; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; accessible-role: none; }
+        plot := Rectangle {
+            height: 20px * ChanTheme.type-scale + 7 * root.cell;
+            for month in root.months: Text { x: month.week * root.cell; y: 0; text: month.label; color: ChanTheme.text-muted; font-size: ChanType.small-size; accessible-role: none; }
+            grid := Rectangle {
+                x: 0;
+                y: parent.height - self.height;
+                width: root.weeks * root.cell;
+                height: 7 * root.cell;
+                for day[i] in root.days: Rectangle {
+                    x: Math.floor(i / 7) * root.cell + 1px;
+                    y: Math.mod(i, 7) * root.cell + 1px;
+                    width: Math.max(1px, root.cell - 2px);
+                    height: self.width;
+                    border-radius: root.cell > 10px ? 4px : 2px;
+                    border-width: i == root.active ? 1.5px : 0;
+                    border-color: ChanTheme.text;
+                    background: root.tint(day.level);
+                }
+                area := TouchArea {
+                    property <int> under: Math.floor(self.mouse-x / root.cell) * 7 + Math.floor(self.mouse-y / root.cell);
+                    property <bool> over: self.has-hover;
+                    changed under => { if self.over { root.active = self.under < root.days.length ? self.under : -1; } }
+                    changed over => { root.active = self.over && self.under < root.days.length ? self.under : -1; }
+                }
+            }
+        }
+        HorizontalLayout {
+            Text { horizontal-stretch: 1; text: root.active >= 0 && root.active < root.days.length ? root.days[root.active].label : ""; color: ChanTheme.text; font-size: ChanType.small-size; overflow: elide; accessible-live-region: root.keyboard ? AccessibleLiveness.polite : AccessibleLiveness.off; }
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                alignment: end;
+                spacing: 6px;
+                Text { text: @tr("Less"); color: ChanTheme.text-muted; font-size: ChanType.small-size; accessible-role: none; }
+                for level in 5: VerticalLayout { alignment: center; Rectangle { width: 12px; height: 12px; border-radius: 3px; background: root.tint(level); } }
+                Text { text: @tr("More"); color: ChanTheme.text-muted; font-size: ChanType.small-size; accessible-role: none; }
+            }
+        }
+    }
+    FocusRing { shown: root.keyboard && fs.has-focus; radius: ChanRadius.card; }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => {
+            root.keyboard = self.has-focus && reason == FocusReason.tab-navigation;
+            if !self.has-focus { root.active = -1; }
+        }
+        key-pressed(event) => {
+            let from = root.active < 0 ? root.days.length : root.active;
+            if event.text == Key.LeftArrow { root.go(from - 7); return accept; }
+            if event.text == Key.RightArrow { root.go(from + 7); return accept; }
+            if event.text == Key.UpArrow { root.go(from - 1); return accept; }
+            if event.text == Key.DownArrow { root.go(from + 1); return accept; }
+            if event.text == Key.Home { root.go(0); return accept; }
+            if event.text == Key.End { root.go(root.days.length - 1); return accept; }
+            if event.text == Key.Escape && root.active >= 0 { root.active = -1; return accept; }
+            reject
+        }
+    }
+}
+
+/** Code typed in separate cells: pairing, profile, two-step sign-in. */
+export component PinInput {
+    in property <string> label;
+    in-out property <string> text;
+    in property <int> length: 6;
+    /** Dots instead of the characters. */
+    in property <bool> secret;
+    /** Letters too, written in capitals; digits only otherwise. */
+    in property <bool> letters;
+    in property <string> help;
+    in property <string> error;
+    in property <bool> enabled: true;
+    callback completed(text: string);
+    property <int> count: root.text.character-count;
+    property <length> cell: ChanSize.control-m;
+    property <length> step: root.cell + 8px;
+    property <string> before;
+    horizontal-stretch: 0;
+    forward-focus: input;
+    FieldFrame {
+        label: root.label;
+        help: root.help;
+        error: root.error;
+        Rectangle {
+            width: root.length * root.step - 8px;
+            height: ChanSize.control-l;
+            for i in root.length: FieldBox {
+                x: i * root.step;
+                width: root.cell;
+                height: parent.height;
+                enabled: root.enabled;
+                invalid: root.error != "";
+                hovered: area.has-hover;
+                focused: input.has-focus && i == Math.min(root.count, root.length - 1);
+                if root.secret && i < root.count: Rectangle { width: 10px; height: 10px; border-radius: 5px; background: ChanTheme.text; }
+            }
+            // One real field over the cells. JetBrains Mono: every character is 0.6 em wide, the spacing puts one in each cell.
+            input := TextInput {
+                property <length> advance: self.font-size * 0.6;
+                x: (root.cell - self.advance) / 2;
+                width: root.length * root.step;
+                height: parent.height;
+                text <=> root.text;
+                enabled: root.enabled;
+                opacity: root.secret ? 0 : 1;
+                input-type: root.letters ? InputType.text : InputType.number;
+                single-line: true;
+                color: ChanTheme.text;
+                selection-background-color: transparent;
+                selection-foreground-color: ChanTheme.text;
+                text-cursor-width: 0px;
+                font-family: ChanType.mono-family;
+                font-size: ChanType.title3-size;
+                letter-spacing: root.step - self.advance;
+                vertical-alignment: center;
+                accessible-label: root.label;
+                accessible-description: root.error != "" ? root.error : root.help;
+                edited => {
+                    if root.count > root.length { root.text = root.before; return; }
+                    if root.letters { root.text = root.text.to-uppercase(); }
+                    root.before = root.text;
+                    if root.count == root.length { root.completed(root.text); }
+                }
+                // The cells only show the end of the code: typing always continues there.
+                key-pressed(event) => {
+                    if event.text == Key.LeftArrow || event.text == Key.RightArrow || event.text == Key.Home || event.text == Key.End { return accept; }
+                    reject
+                }
+            }
+            area := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: MouseCursor.text;
+                clicked => { input.focus(); input.set-selection-offsets(root.count, root.count); }
+            }
+        }
+    }
+}
+
+/** Text that becomes a field when clicked: name of a playlist, of a server… Enter saves, Escape cancels; an empty text is refused. */
+export component InlineEdit {
+    /** What is edited, e.g. “Playlist name”. */
+    in property <string> label;
+    in-out property <string> text;
+    in property <length> font-size: ChanType.title3-size;
+    in property <int> font-weight: ChanType.title3-weight;
+    in property <bool> enabled: true;
+    callback saved(text: string);
+    property <bool> editing;
+    property <string> draft;
+    horizontal-stretch: 0;
+    min-width: 120px;
+    preferred-width: root.editing ? Math.max(200px, copy.preferred-width + 48px) : row.preferred-width;
+    height: Math.max(ChanSize.touch-min, copy.preferred-height + 8px);
+    forward-focus: view;
+    function start() {
+        if !root.enabled { return; }
+        root.draft = root.text;
+        root.editing = true;
+    }
+    function stop(save: bool) {
+        // The field also loses the focus when it closes: only the first call counts.
+        if !root.editing { return; }
+        root.editing = false;
+        if save && root.draft != "" && root.draft != root.text {
+            root.text = root.draft;
+            root.saved(root.draft);
+        }
+    }
+    copy := Text { visible: false; text: root.draft; font-size: root.font-size; font-weight: root.font-weight; accessible-role: none; }
+    view := Pressable {
+        visible: !root.editing;
+        enabled: root.enabled;
+        radius: ChanRadius.field;
+        accessible-role: button;
+        accessible-label: @tr("Edit") + " " + root.label + ": " + root.text;
+        accessible-enabled: root.enabled;
+        accessible-action-default => { root.start(); }
+        activated => { root.start(); }
+        Rectangle { border-radius: ChanRadius.field; background: view.hovered && root.enabled ? ChanTheme.active : transparent; }
+        row := HorizontalLayout {
+            padding-left: 9px;
+            padding-right: 9px;
+            spacing: 8px;
+            Text { horizontal-stretch: 1; text: root.text; color: ChanTheme.text; font-size: root.font-size; font-weight: root.font-weight; vertical-alignment: center; overflow: elide; accessible-role: none; }
+            if root.enabled: VerticalLayout { alignment: center; Icon { source: ChanIcons.pencil; size: ChanSize.icon-s; color: ChanTheme.text-muted; } }
+        }
+    }
+    if root.editing: FieldBox {
+        border-radius: ChanRadius.field;
+        focused: true;
+        input := TextInput {
+            x: 9px;
+            width: parent.width - 18px;
+            text <=> root.draft;
+            single-line: true;
+            color: ChanTheme.text;
+            selection-background-color: ChanTheme.accent-soft;
+            selection-foreground-color: ChanTheme.text;
+            font-size: root.font-size;
+            font-weight: root.font-weight;
+            vertical-alignment: center;
+            accessible-label: root.label;
+            init => { self.focus(); self.select-all(); }
+            accepted => { root.stop(true); view.focus(); }
+            changed has-focus => { if !self.has-focus { root.stop(true); } }
+            key-pressed(event) => {
+                if event.text == Key.Escape { root.stop(false); view.focus(); return accept; }
+                reject
+            }
+        }
+    }
+}

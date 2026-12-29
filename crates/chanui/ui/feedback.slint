@@ -1,6 +1,6 @@
 import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
 import { ChanIcons } from "icons.slint";
-import { FocusRing, Icon, Tone, ChanTone } from "common.slint";
+import { FocusRing, Icon, Tone, ChanTone, Pressable } from "common.slint";
 
 export struct ToastData {
     id: int,
@@ -28,7 +28,7 @@ export global ChanToneIcon {
 }
 
 /** Petit bouton icône rond (fermer). */
-component IconButton {
+export component IconButton {
     in property <image> icon;
     in property <string> label;
     in property <length> size: 28px;
@@ -45,6 +45,7 @@ component IconButton {
     Rectangle {
         border-radius: self.height / 2;
         background: area.has-hover ? ChanTheme.active : transparent;
+        opacity: root.enabled ? 1 : 0.45;
         animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
         Icon { source: root.icon; size: ChanSize.icon-s; color: ChanTheme.text-muted; }
     }
@@ -97,7 +98,8 @@ export component Toast {
         }
     }
 
-    property <bool> focus-inside: close-button.focused;
+    property <bool> action-focused;
+    property <bool> focus-inside: close-button.focused || root.action-focused;
     property <bool> reported;
     function report-focus(inside: bool) {
         if inside != root.reported {
@@ -234,18 +236,25 @@ export component Toast {
                 if root.data.action != "": HorizontalLayout {
                     alignment: start;
                     padding-top: 6px;
-                    Text {
-                        text: root.data.action;
-                        color: ChanTheme.accent-text;
-                        font-size: ChanType.label-size;
-                        font-weight: ChanType.title3-weight;
+                    action-button := Pressable {
+                        width: action-text.preferred-width;
+                        height: 28px;
+                        radius: 8px;
+                        // Behind the front toast, or in the invisible copy: out of the keyboard's way.
+                        enabled: !root.behind && !root.ghost;
                         accessible-role: button;
-                        accessible-label: self.text;
-                        accessible-action-default => { root.action(root.data.id); root.close(); }
-                        TouchArea {
-                            enabled: !root.behind;
-                            mouse-cursor: pointer;
-                            clicked => { root.action(root.data.id); root.close(); }
+                        accessible-label: root.data.action;
+                        accessible-action-default => { self.activated(); }
+                        activated => { root.action(root.data.id); root.close(); }
+                        property <bool> inside: self.focused;
+                        changed inside => { root.action-focused = self.inside; }
+                        action-text := Text {
+                            x: 0;
+                            text: root.data.action;
+                            color: ChanTheme.accent-text;
+                            font-size: ChanType.label-size;
+                            font-weight: ChanType.title3-weight;
+                            accessible-role: none;
                         }
                     }
                 }

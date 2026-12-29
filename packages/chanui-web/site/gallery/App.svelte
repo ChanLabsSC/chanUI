@@ -13,6 +13,8 @@
   import qrcode from 'qrcode-generator';
   import { Bell as BellIcon, Home, LayoutGrid, User } from '@lucide/svelte';
   import Section from './Section.svelte';
+  import Extras from './Extras.svelte';
+  import More from './More.svelte';
 
   let theme = $state<'system' | 'light' | 'dark'>('system');
   $effect(() => {
@@ -29,6 +31,9 @@
   let period = $state('day');
   let page = $state(1);
   let collapsed = $state(false);
+  let navSide = $state('left');
+  let navCompact = $state(false);
+  let navFloating = $state(false);
   let current = $state('deploy');
   let confirmOpen = $state(false);
   let paletteOpen = $state(false);
@@ -367,8 +372,13 @@
   </Section>
 
   <Section title="Navigation" note="App shell: top bar and sidebar, which collapses from 264 to 76 px and becomes bottom tabs on narrow screens.">
+    <div class="row">
+      <Segmented label="Place of the navigation" bind:value={navSide} options={[{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }, { value: 'top', label: 'Top' }]} />
+      <Switch bind:checked={navCompact}>Names under the icons</Switch>
+      <Switch bind:checked={navFloating}>Floating</Switch>
+    </div>
     <div class="shell">
-      <AppShell as="div" height="100%" bind:collapsed bind:current heading="Sections" items={[
+      <AppShell as="div" height="100%" side={navSide as 'left'} compact={navCompact} floating={navFloating} bind:collapsed bind:current heading="Sections" items={[
         { id: 'deploy', label: 'Deployments', icon: Rocket },
         { id: 'photos', label: 'Photos', icon: Image },
         { id: 'music', label: 'Music', icon: Music },
@@ -687,6 +697,9 @@
   <Section title="Remote control and gamepad" note="Arrows move to the nearest element, Enter or A activates, B goes back.">
     <Switch bind:checked={remote}>Navigate this page with arrows or a gamepad</Switch>
   </Section>
+
+  <More {albums} {library} {cover} />
+  <Extras {albums} {cover} />
 </main>
 
 <style>

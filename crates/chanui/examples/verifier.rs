@@ -13,6 +13,8 @@ include!("shared/data.rs");
 include!("shared/inputs.rs");
 include!("shared/pages.rs");
 include!("shared/media.rs");
+include!("shared/more.rs");
+include!("shared/extras.rs");
 
 const W: u32 = 1100;
 const H: u32 = 900;
@@ -56,7 +58,7 @@ impl Banc {
             return Some(e);
         }
         self.scroll(100_000.0);
-        for _ in 0..30 {
+        for _ in 0..60 {
             if let Some(e) = self.try_find(label) {
                 self.wait(300);
                 return Some(e);
@@ -184,6 +186,24 @@ impl Banc {
         }
     }
 
+    /// Sideways drag from the middle of an element.
+    fn drag_across(&self, label: &str, dx: f32) {
+        let Some(e) = self.find(label) else { return };
+        let (p, size) = (e.absolute_position(), e.size());
+        let mut at = slint::LogicalPosition::new(p.x + size.width / 2.0, p.y + size.height / 2.0);
+        let win = self.galerie.window();
+        win.dispatch_event(WindowEvent::PointerMoved { position: at });
+        win.dispatch_event(WindowEvent::PointerPressed { position: at, button: PointerEventButton::Left });
+        for _ in 0..10 {
+            at.x += dx / 10.0;
+            win.dispatch_event(WindowEvent::PointerMoved { position: at });
+            self.wait(20);
+        }
+        win.dispatch_event(WindowEvent::PointerReleased { position: at, button: PointerEventButton::Left });
+        win.dispatch_event(WindowEvent::PointerExited);
+        self.wait(30);
+    }
+
     fn hover(&self, label: &str) {
         let Some(e) = self.find(label) else { return };
         let pos = e.absolute_position();
@@ -227,25 +247,38 @@ fn main() {
     let toasts = Rc::new(VecModel::<ToastData>::default());
     galerie.set_toasts(toasts.clone().into());
     let next = Rc::new(std::cell::Cell::new(1));
+    let past = wire_notifications(&galerie);
     galerie.on_show_toast({
-        let toasts = toasts.clone();
+        let (toasts, past, weak) = (toasts.clone(), past.clone(), galerie.as_weak());
         move |kind| {
             let id = next.get();
             next.set(id + 1);
             let (title, tone) = match kind {
                 0 => ("Déploiement terminé", Tone::Success),
                 2 => ("Échec de la synchronisation", Tone::Error),
+                5 => ("Liste effacée", Tone::Neutral),
+                6 => ("Liste rétablie", Tone::Success),
                 _ => ("Nouvelle version disponible", Tone::Info),
             };
+            past.insert(0, NotificationEntry { title: title.into(), time: "14:32".into(), tone, unread: true, ..Default::default() });
+            weak.unwrap().set_unread(weak.unwrap().get_unread() + 1);
             toasts.push(ToastData {
                 id,
                 title: title.into(),
                 description: "Description d’exemple.".into(),
                 tone,
-                action: if kind == 2 { "Réessayer".into() } else { "".into() },
+                action: ["", "", "Réessayer", "", "", "Annuler", ""][kind as usize].into(),
                 progress: -1.0,
                 auto_dismiss: true,
             });
+        }
+    });
+    galerie.on_toast_action({
+        let (toasts, weak) = (toasts.clone(), galerie.as_weak());
+        move |id| {
+            if toasts.iter().any(|t| t.id == id && t.title == "Liste effacée") {
+                weak.unwrap().invoke_show_toast(6);
+            }
         }
     });
     galerie.on_dismiss_toast({
@@ -284,6 +317,8 @@ fn main() {
     wire_inputs(&galerie);
     wire_pages(&galerie);
     wire_media(&galerie);
+    wire_more(&galerie);
+    wire_extras(&galerie);
     let out = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("captures/verif");
     std::fs::create_dir_all(&out).unwrap();
     let b = Banc { failures: Default::default(), galerie, out };
@@ -710,6 +745,385 @@ fn main() {
     b.key("x");
     b.expect("Modifications non enregistrées", true);
     b.click("Télécommande");
+
+    // Table: sort, check, delete.
+    let first = || b.galerie.get_server_rows().row_data(0).and_then(|r| r.row_data(0)).map(|c| c.text.to_string()).unwrap_or_default();
+    b.click("Mémoire (Mo)");
+    b.check(first() == "Serveur MCP", "tri croissant par mémoire");
+    b.click("Mémoire (Mo)");
+    b.check(first() == "Journal de vie", "tri décroissant par mémoire");
+    b.click("Sélectionner Photos");
+    b.expect("1 sélectionnés", true);
+    b.find("Supprimer la sélection");
+    b.shot("41-tableau");
+    b.click("Supprimer la sélection");
+    b.check(b.galerie.get_server_rows().row_count() == 3, "la ligne cochée est supprimée");
+    b.expect("1 sélectionnés", false);
+    b.click("Tout sélectionner");
+    b.check(b.galerie.get_server_checked_count() == 3, "tout est coché");
+    b.click("Tout désélectionner");
+    b.check(b.galerie.get_server_checked_count() == 0, "plus rien n’est coché");
+
+    // Popover and drawer.
+    b.click("Filtres rapides");
+    b.wait(100);
+    b.expect("Le nom contient", true);
+    b.shot("42-bulle");
+    b.key(Key::Escape);
+    b.wait(100);
+    b.expect("Le nom contient", false);
+    b.click("Ouvrir le tiroir");
+    b.wait(500);
+    b.expect("Version 1.4.2 en ligne, il y a 2 h", true);
+    b.shot("43-tiroir");
+    b.key(Key::Escape);
+    b.wait(400);
+    b.expect("Version 1.4.2 en ligne, il y a 2 h", false);
+
+    // Small fields.
+    b.click("Afficher le mot de passe");
+    b.expect("Masquer le mot de passe", true);
+    b.click("Augmenter: Répliques");
+    b.expect_value("Répliques", "3");
+    b.click("Répliques");
+    b.key(Key::Backspace);
+    b.key("9");
+    b.key("9");
+    b.key(Key::Return);
+    b.expect_value("Répliques", "8");
+    b.key(Key::DownArrow);
+    b.expect_value("Répliques", "7");
+    b.click("Augmenter: Vitesse");
+    // Slint writes the decimal sign of the system.
+    let speed = ElementHandle::find_by_accessible_label(&b.galerie, "Vitesse").find_map(|e| e.accessible_value()).unwrap_or_default();
+    b.check(speed.replace(',', ".") == "1.75", "un pas de 0,25 donne 1,75");
+    b.click("Copier");
+    b.expect("Copié", true);
+    // On-screen keyboard: clicks, then the arrows, like a remote.
+    for key in ["a", "Majuscule", "Z", "Espace", "Symboles et accents", "é", "Lettres", "e", "Effacer"] {
+        b.click(key);
+    }
+    b.expect_value("Film à trouver", "aZ é");
+    b.shot("44-clavier");
+    b.click("Film à trouver");
+    b.key(Key::Tab); // password field
+    b.key(Key::Tab); // its eye button
+    b.key(Key::Tab); // keyboard, on the last clicked key: backspace, row 3
+    b.key(Key::Return);
+    b.expect_value("Film à trouver", "aZ ");
+    b.key(Key::DownArrow);
+    b.shot("44-clavier-fleches");
+    b.key(Key::LeftArrow); // "."
+    b.key(Key::Return);
+    b.key(Key::LeftArrow); // space
+    b.key(Key::LeftArrow); // "@"
+    b.key(Key::Return);
+    b.expect_value("Film à trouver", "aZ .@");
+    b.key(Key::Tab); // PIN keypad, on "1"
+    for _ in 0..5 {
+        b.key(Key::Return);
+    }
+    for _ in 0..3 {
+        b.key(Key::DownArrow);
+    }
+    b.key(Key::Return); // backspace
+    b.click("Afficher le mot de passe");
+    b.expect_value("Code PIN du profil", "111");
+    b.shot("44-clavier-pin");
+    b.click("Chercher");
+    b.find("Texte validé : aZ .@");
+    b.find("Ta note");
+    b.shot("44-petits");
+    b.expect_value("Ta note", "4 sur 5");
+    b.expect_value("Note moyenne", "3 sur 5");
+
+    // Chart, services and tasks.
+    b.find("Heures d’écoute par mois");
+    b.hover("Mai: 63 h");
+    b.wait(200);
+    b.shot("45-graphique");
+    b.click("Courbe");
+    b.find("Mai: 63 h");
+    b.wait(200);
+    b.shot("46-courbe");
+    b.find("Télé en direct: Hors ligne");
+    b.click("Pause: Lumières du port (FLAC)");
+    b.expect("Reprendre: Lumières du port (FLAC)", true);
+    b.shot("47-taches");
+    b.click("Réessayer: Ciel de cuivre");
+    b.click("Retirer: Le ferry");
+    b.check(b.galerie.get_jobs().row_count() == 4, "la tâche retirée disparaît");
+
+    // Row of covers and video.
+    b.find("Ajouts récents");
+    b.click("Suivant: Ajouts récents");
+    b.wait(500);
+    b.find("Précédent: Ajouts récents");
+    b.shot("48-rangee");
+    b.find("Sous-titres et audio");
+    b.click("Chapitres");
+    b.wait(100);
+    b.shot("49-chapitres");
+    // From the keyboard: positions in a shifted popup are not those of the window.
+    b.key(Key::Tab);
+    b.key(Key::Tab);
+    b.key(Key::Return);
+    b.wait(100);
+    b.expect_value("Position de lecture", "0:05 / 0:12");
+    b.click("Sous-titres et audio");
+    b.wait(100);
+    for _ in 0..3 {
+        b.key(Key::Tab);
+    }
+    b.key(Key::Return);
+    b.shot("50-pistes");
+    b.key(Key::Escape);
+    b.wait(100);
+    b.expect("The ferry leaves at night.", true);
+    b.shot("50-video");
+
+    // Full screens.
+    b.click("Owen");
+    b.expect("Profil choisi : Owen", true);
+    b.shot("51-profils");
+    b.click("Connexion");
+    b.shot("52-connexion");
+    b.click("Réglages");
+    b.expect("Jaquettes animées", true);
+    b.expect("Même volume partout", false);
+    b.click("Rechercher un réglage");
+    for c in "meme".chars() {
+        b.key(c);
+    }
+    b.wait(50);
+    b.expect("Même volume partout", true);
+    b.expect("Jaquettes animées", false);
+    b.shot("53-reglages");
+    for c in "zz".chars() {
+        b.key(c);
+    }
+    b.wait(50);
+    b.find("Aucun résultat");
+    b.click("Apparence");
+    b.expect("Jaquettes animées", true);
+    b.click("Collection");
+    b.click("Rechercher");
+    for c in "mira".chars() {
+        b.key(c);
+    }
+    b.wait(50);
+    b.expect("Éléments : 50", true);
+    b.click("Liste");
+    b.wait(50);
+    b.shot("54-collection");
+    b.click("Fiche");
+    b.wait(50);
+    b.find("Mettre en favori");
+    b.shot("55-fiche");
+
+    // Shared behaviours.
+    b.click("Coupé");
+    b.find("Tu es hors ligne");
+    b.shot("56-connexion");
+    b.click("Réessayer");
+    b.expect("Reconnexion…", true);
+    b.click("Connecté");
+    b.expect("Connexion rétablie", true);
+    b.wait(3200);
+    b.expect("Connexion rétablie", false);
+    b.click("Effacer une liste");
+    b.wait(400);
+    b.click("Annuler");
+    b.wait(400);
+    b.expect("Liste rétablie", true);
+    b.click(&format!("Notifications, {} non lues", b.galerie.get_unread()));
+    b.wait(100);
+    b.shot("57-notifications");
+    b.key(Key::Escape);
+    b.wait(100);
+    b.check(b.galerie.get_unread() == 0, "les notifications sont lues");
+    b.click("Voir les raccourcis");
+    b.wait(500);
+    b.expect("Raccourcis clavier", true);
+    b.shot("58-raccourcis");
+    b.key(Key::Escape);
+    b.wait(400);
+    b.click("Télé");
+    b.wait(200);
+    b.find("Tout sélectionner");
+    b.shot("59-tele");
+    b.click("Normale");
+    b.wait(200);
+
+    // Places of the navigation in the shell.
+    b.click("Largeur de téléphone");
+    b.click("Flottante");
+    b.find("Paroles");
+    b.shot("80-flottante");
+    b.click("Noms sous les icônes");
+    b.find("Paroles");
+    b.shot("81-compacte");
+    b.click("À droite");
+    b.click("Paroles");
+    b.find("Page de la coque : 3");
+    b.shot("82-droite");
+    b.click("En haut");
+    b.click("Albums");
+    b.find("Page de la coque : 1");
+    b.shot("83-haut-compacte");
+    b.click("Noms sous les icônes");
+    b.click("Flottante");
+    b.click("Fichiers");
+    b.key(Key::RightArrow);
+    b.shot("84-haut");
+    b.click("À droite");
+    b.wait(400);
+    b.shot("85-droite-ouverte");
+    b.click("À gauche");
+
+    // Music and requests.
+    b.find("Arrêter le défilement");
+    b.galerie.set_hero_index(0);
+    b.wait(8200);
+    b.check(b.galerie.get_hero_index() == 1, "la bannière avance toute seule");
+    b.click("Arrêter le défilement");
+    b.click("Suivant: À la une");
+    b.wait(9000);
+    b.check(b.galerie.get_hero_index() == 2, "la bannière reste arrêtée après une pause");
+    b.shot("60-banniere");
+    b.click("Pause: Avions en papier");
+    b.click("Lire: Ciel de cuivre");
+    b.expect("Pause: Ciel de cuivre", true);
+    b.click("Favori: Ciel de cuivre");
+    b.check(b.galerie.get_tracks().row_data(2).is_some_and(|t| t.favourite), "le morceau devient favori");
+    b.click("Position du message vocal");
+    b.check((b.galerie.get_wave_position() - 21_000).abs() < 500, "un clic au milieu de l’onde va au milieu");
+    b.find("Demande du ferry de nuit: Téléchargement");
+    b.shot("61-morceaux");
+    b.click("Refusé");
+    b.expect("Demande du ferry de nuit: Refusé", true);
+    b.shot("61-refus");
+
+    // Messages, panels and long lists.
+    b.click("Message à Mira");
+    for c in "ok".chars() {
+        b.key(c);
+    }
+    let win = b.galerie.window();
+    win.dispatch_event(WindowEvent::KeyPressed { text: Key::Shift.into() });
+    b.key(Key::Return);
+    win.dispatch_event(WindowEvent::KeyReleased { text: Key::Shift.into() });
+    b.key('b');
+    b.shot("62-message");
+    b.key(Key::Return);
+    let last = || b.galerie.get_messages().iter().last().unwrap_or_default();
+    b.check(last() == "ok\nb", "Entrée envoie, Maj+Entrée va à la ligne");
+    b.click("Joindre des fichiers");
+    b.click("Joindre des fichiers");
+    b.shot("62-fichiers");
+    b.click("Retirer pochette-1.png");
+    b.click("Envoyer");
+    b.check(last() == "pochette-2.png", "les fichiers partent avec le message");
+    b.drag_across("Largeur de la liste", -400.0);
+    b.expect_value("Largeur de la liste", "20");
+    b.click("O");
+    b.wait(50);
+    b.expect_value("Aller à une lettre", "O");
+    b.find("Owen Hart");
+    b.shot("63-lettres");
+    b.click("X");
+    b.expect_value("Aller à une lettre", "O");
+    b.click("Choisir Jardin lent");
+    b.find("1 sélectionnés");
+    b.shot("64-selection");
+    b.click("Tout sélectionner (3)");
+    b.expect("3 sélectionnés", true);
+    b.click("Effacer la sélection");
+    b.wait(50);
+    b.expect("3 sélectionnés", false);
+
+    // Calendar and automations.
+    b.find("Serre chaude");
+    b.shot("70-calendrier");
+    b.click("vendredi 25 décembre 2026, Événements : 1");
+    b.check(b.galerie.get_release_day().day == 25, "un clic choisit le jour");
+    b.click("Mois suivant");
+    b.check(b.galerie.get_releases().row_data(7).is_some_and(|d| d.events.row_count() == 1), "les sorties du nouveau mois arrivent");
+    b.find("Rien ce jour-là");
+    b.click("Aujourd’hui");
+    b.click("vendredi 18 décembre 2026, Événements : 4");
+    b.click("Nuit blanche");
+    b.check(b.galerie.get_last_action() == "Sortie 18/12 n° 3", "un clic ouvre la sortie");
+    b.click("Ajouter une condition");
+    b.check(b.galerie.get_rule_field() == 0, "la condition apparaît");
+    b.click("Est égal à");
+    for c in "Drame".chars() {
+        b.key(c);
+    }
+    b.click("Texte du message");
+    for c in "Nouveau ".chars() {
+        b.key(c);
+    }
+    b.click("Titre");
+    let message = || b.galerie.get_rule_params().row_data(1).unwrap_or_default().value;
+    b.check(message() == "Nouveau {Titre}", "le champ s’ajoute au texte en cours");
+    b.wait(30);
+    b.key('!');
+    b.expect_value("Texte du message", "Nouveau {Titre}!");
+    b.shot("71-regle");
+    b.click("Faire");
+    b.wait(300);
+    b.key(Key::Escape);
+    b.key(Key::DownArrow);
+    b.check(b.galerie.get_rule_params().row_data(1).is_some_and(|p| p.optional && p.value.is_empty()), "une autre action a d’autres paramètres");
+    b.click("Il se passe");
+    b.wait(300);
+    b.key(Key::Escape);
+    b.key(Key::DownArrow);
+    b.check(b.galerie.get_rule_field() == -1 && b.galerie.get_rule_fields().row_count() == 0, "un autre événement retire la condition");
+    b.shot("72-regle");
+
+    // Activity and quick input.
+    b.hover("Heures d’écoute par jour");
+    b.wait(50);
+    b.shot("65-activite");
+    b.click("Télécharger en FLAC");
+    b.check(b.galerie.get_last_action() == "FLAC", "l’action principale du bouton double");
+    b.click("Autres formats");
+    b.wait(300);
+    b.shot("66-bouton-double");
+    b.key(Key::DownArrow);
+    b.key(Key::Return);
+    b.wait(300);
+    b.check(b.galerie.get_last_action() == "Opus", "le menu du bouton double");
+    b.click("Code d’appairage");
+    for c in "ab12c9z".chars() {
+        b.key(c);
+    }
+    b.check(b.galerie.get_last_action() == "Code AB12C9", "le code complet, en capitales");
+    b.expect_value("Code d’appairage", "AB12C9");
+    b.click("Code du profil");
+    for c in "12x99".chars() {
+        b.key(c);
+    }
+    let described = ElementHandle::find_by_accessible_label(&b.galerie, "Code du profil").any(|e| e.accessible_description().is_some_and(|d| d == "Code incorrect."));
+    b.check(described, "le mauvais code est annoncé");
+    b.shot("67-code");
+    b.click("Modifier le nom de la liste: Dimanche matin");
+    b.wait(50);
+    for c in "Pluie".chars() {
+        b.key(c);
+    }
+    b.shot("68-modifier");
+    b.key(Key::Return);
+    b.check(b.galerie.get_last_action() == "Renommé : Pluie", "Entrée enregistre le nouveau nom");
+    b.click("Modifier le nom de la liste: Pluie");
+    b.wait(50);
+    b.key('x');
+    b.key(Key::Escape);
+    b.expect("Modifier le nom de la liste: Pluie", true);
+    b.wait(2500);
+    b.shot("69-defilant");
 
     // Thème sombre
     b.galerie.global::<ChanTheme>().set_dark(true);

@@ -2,10 +2,9 @@
 import { ListView } from "std-widgets.slint";
 import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
 import { ChanIcons } from "icons.slint";
-import { FocusRing, Icon, Spinner, Tone } from "common.slint";
+import { FocusRing, Icon, Spinner, Tone, Pressable } from "common.slint";
 import { FieldFrame, FieldBox } from "fields.slint";
 import { Badge, ProgressBar } from "feedback.slint";
-import { Pressable } from "navigation.slint";
 
 /** Album (square), film or game (poster), episode (wide). */
 export enum MediaRatio { square, poster, wide }
@@ -42,9 +41,9 @@ export component MediaCard {
     callback action();
 
     pure public function height-for(width: length) -> length {
-        return width * (root.ratio == MediaRatio.poster ? 1.5 : root.ratio == MediaRatio.wide ? 0.5625 : 1) + 54px;
+        return width * (root.ratio == MediaRatio.poster ? 1.5 : root.ratio == MediaRatio.wide ? 0.5625 : 1) + 54px * ChanTheme.type-scale;
     }
-    property <length> cover-height: root.height-for(root.width) - 54px;
+    property <length> cover-height: root.height-for(root.width) - 54px * ChanTheme.type-scale;
     property <bool> hovered: main.hovered || over.hovered;
     property <length> lift: root.hovered ? ChanMotion.rules-hover-lift : 0px;
     animate lift { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
@@ -108,7 +107,7 @@ export component MediaCard {
             accessible-role: none;
         }
         Text {
-            y: root.cover-height + 32px;
+            y: root.cover-height + 10px + 22px * ChanTheme.type-scale;
             width: 100%;
             text: root.subtitle;
             color: ChanTheme.text-muted;
@@ -162,7 +161,7 @@ export component MediaGrid {
     property <length> inner: Math.max(1px, root.width - 28px);
     property <int> columns: Math.max(1, Math.floor((root.inner + root.gap) / (root.min-column + root.gap)));
     property <length> column: (root.inner - root.gap * (root.columns - 1)) / root.columns;
-    property <length> row-height: root.column * (root.ratio == MediaRatio.poster ? 1.5 : root.ratio == MediaRatio.wide ? 0.5625 : 1) + 54px + root.gap;
+    property <length> row-height: root.column * (root.ratio == MediaRatio.poster ? 1.5 : root.ratio == MediaRatio.wide ? 0.5625 : 1) + 54px * ChanTheme.type-scale + root.gap;
     property <bool> keyboard;
     min-height: 200px;
     preferred-height: 420px;
@@ -244,7 +243,7 @@ export component VirtualList {
     in property <string> label;
     in-out property <int> current-index: -1;
     callback clicked(index: int);
-    property <length> row-height: 60px;
+    property <length> row-height: 60px * ChanTheme.type-scale;
     property <bool> keyboard;
     property <int> cursor: Math.max(0, root.current-index);
     min-height: 120px;
@@ -264,6 +263,11 @@ export component VirtualList {
         if top < -list.content-y { list.content-y = -top; }
         else if top + root.row-height > list.visible-height - list.content-y { list.content-y = list.visible-height - top - root.row-height; }
         return accept;
+    }
+    /** Puts a row at the top, e.g. from an `AlphabetRail`. */
+    public function scroll-to(index: int) {
+        root.cursor = Math.clamp(index, 0, root.rows.length - 1);
+        list.content-y = Math.min(0px, Math.max(list.visible-height - root.rows.length * root.row-height, -root.cursor * root.row-height));
     }
     function choose(index: int) {
         root.cursor = index;
@@ -404,7 +408,7 @@ export component Combobox {
 
     property <string> query;
     property <int> active;
-    property <length> option-height: 42px;
+    property <length> option-height: 42px * ChanTheme.type-scale;
     property <length> list-height: Math.min(6, Math.max(1, root.options.length)) * root.option-height;
     function show() {
         if !root.enabled { return; }
@@ -460,7 +464,7 @@ export component Combobox {
                 x: 0;
                 y: parent.height + 6px;
                 width: parent.width;
-                height: root.list-height + 69px;
+                height: root.list-height + 25px + ChanSize.touch-min;
                 close-policy: close-on-click-outside;
                 init => { input.focus(); }
                 Rectangle {

@@ -1,6 +1,7 @@
 import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
 import { ChanIcons } from "icons.slint";
 import { FocusRing, Icon } from "common.slint";
+import { IconButton } from "feedback.slint";
 
 /** Libellé, aide et erreur communs aux champs. */
 export component FieldFrame inherits VerticalLayout {
@@ -77,9 +78,26 @@ export component TextField {
     in property <image> icon;
     in property <bool> enabled: true;
     in property <InputType> input-type: InputType.text;
+    in property <bool> read-only;
+    /** Small button at the end of the field. */
+    in property <image> action-icon;
+    in property <string> action-label;
+    callback action();
     callback edited(text: string);
     callback accepted(text: string);
+    out property <bool> focused: input.has-focus;
     forward-focus: input;
+    /** Lets the reader go on writing after a text added by the app. */
+    public function focus-end() {
+        input.focus();
+        // Slint brings a position past the end back to the end.
+        input.set-selection-offsets(1000000, 1000000);
+    }
+    /** Copies the whole text. */
+    public function copy-all() {
+        input.select-all();
+        input.copy();
+    }
     horizontal-stretch: 1;
     min-width: 160px;
     preferred-width: 280px;
@@ -115,9 +133,10 @@ export component TextField {
             }
             input := TextInput {
                 x: root.icon.width > 0 ? 44px : 14px;
-                width: parent.width - self.x - 14px;
+                width: parent.width - self.x - (root.action-icon.width > 0 ? ChanSize.control-s + 12px : 14px);
                 text <=> root.text;
                 enabled: root.enabled;
+                read-only: root.read-only;
                 input-type: root.input-type;
                 single-line: true;
                 color: ChanTheme.text;
@@ -130,6 +149,14 @@ export component TextField {
                 accessible-placeholder-text: root.placeholder;
                 edited => { root.edited(self.text); }
                 accepted => { root.accepted(self.text); }
+            }
+            if root.action-icon.width > 0: IconButton {
+                x: parent.width - self.width - 4px;
+                size: ChanSize.control-s;
+                icon: root.action-icon;
+                label: root.action-label;
+                enabled: root.enabled;
+                clicked => { root.action(); }
             }
         }
     }

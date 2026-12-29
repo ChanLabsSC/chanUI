@@ -586,3 +586,535 @@ msgstr "Remettre le son"
 msgctxt "NowPlayingBar"
 msgid "Volume"
 msgstr "Volume"
+
+msgctxt "Table"
+msgid "Clear selection"
+msgstr "Tout désélectionner"
+
+msgctxt "Table"
+msgid "{} selected"
+msgstr "{} sélectionnés"
+
+msgctxt "Table"
+msgid "Select all"
+msgstr "Tout sélectionner"
+
+msgctxt "Table"
+msgid "descending"
+msgstr "décroissant"
+
+msgctxt "Table"
+msgid "ascending"
+msgstr "croissant"
+
+msgctxt "Table"
+msgid "Select {}"
+msgstr "Sélectionner {}"
+
+msgctxt "Drawer"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "ShortcutsDialog"
+msgid "Keyboard shortcuts"
+msgstr "Raccourcis clavier"
+
+msgctxt "ProfileFace"
+msgid "locked"
+msgstr "verrouillé"
+
+msgctxt "ProfilePicker"
+msgid "Add a profile"
+msgstr "Ajouter un profil"
+
+msgctxt "SettingsPage"
+msgid "Search settings"
+msgstr "Rechercher un réglage"
+
+msgctxt "SettingsPage"
+msgid "No results"
+msgstr "Aucun résultat"
+
+msgctxt "LibraryView"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "LibraryView"
+msgid "Sort by"
+msgstr "Trier par"
+
+msgctxt "LibraryView"
+msgid "Grid"
+msgstr "Grille"
+
+msgctxt "LibraryView"
+msgid "List"
+msgstr "Liste"
+
+msgctxt "LibraryView"
+msgid "Filters"
+msgstr "Filtres"
+
+msgctxt "LibraryView"
+msgid "No results"
+msgstr "Aucun résultat"
+
+msgctxt "LibraryView"
+msgid "Items: {}"
+msgstr "Éléments : {}"
+
+msgctxt "ServiceStatus"
+msgid "Online"
+msgstr "En ligne"
+
+msgctxt "ServiceStatus"
+msgid "Degraded"
+msgstr "Dégradé"
+
+msgctxt "ServiceStatus"
+msgid "Offline"
+msgstr "Hors ligne"
+
+msgctxt "ServiceStatus"
+msgid "Unknown"
+msgstr "Inconnu"
+
+msgctxt "ServiceStatus"
+msgid "Last {} days"
+msgstr "{} derniers jours"
+
+msgctxt "ServiceStatus"
+msgid "{}% available"
+msgstr "Disponible à {} %"
+
+msgctxt "JobQueue"
+msgid "No tasks"
+msgstr "Aucune tâche"
+
+msgctxt "JobQueue"
+msgid "Waiting"
+msgstr "En attente"
+
+msgctxt "JobQueue"
+msgid "Running"
+msgstr "En cours"
+
+msgctxt "JobQueue"
+msgid "Paused"
+msgstr "En pause"
+
+msgctxt "JobQueue"
+msgid "Done"
+msgstr "Terminé"
+
+msgctxt "JobQueue"
+msgid "Failed"
+msgstr "Échec"
+
+msgctxt "JobQueue"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "JobQueue"
+msgid "Resume"
+msgstr "Reprendre"
+
+msgctxt "JobQueue"
+msgid "Retry"
+msgstr "Réessayer"
+
+msgctxt "JobQueue"
+msgid "Remove"
+msgstr "Retirer"
+
+msgctxt "ConnectionBanner"
+msgid "You are offline"
+msgstr "Tu es hors ligne"
+
+msgctxt "ConnectionBanner"
+msgid "Reconnecting…"
+msgstr "Reconnexion…"
+
+msgctxt "ConnectionBanner"
+msgid "Back online"
+msgstr "Connexion rétablie"
+
+msgctxt "ConnectionBanner"
+msgid "Retry"
+msgstr "Réessayer"
+
+msgctxt "NotificationCenter"
+msgid "Notifications, {} unread"
+msgstr "Notifications, {} non lues"
+
+msgctxt "NotificationCenter"
+msgid "Notifications"
+msgstr "Notifications"
+
+msgctxt "NotificationCenter"
+msgid "Clear all"
+msgstr "Tout effacer"
+
+msgctxt "NotificationCenter"
+msgid "No notifications"
+msgstr "Aucune notification"
+
+msgctxt "PasswordField"
+msgid "Hide password"
+msgstr "Masquer le mot de passe"
+
+msgctxt "PasswordField"
+msgid "Show password"
+msgstr "Afficher le mot de passe"
+
+msgctxt "CopyField"
+msgid "Copied"
+msgstr "Copié"
+
+msgctxt "CopyField"
+msgid "Copy"
+msgstr "Copier"
+
+msgctxt "NumberField"
+msgid "Decrease"
+msgstr "Diminuer"
+
+msgctxt "NumberField"
+msgid "Increase"
+msgstr "Augmenter"
+
+msgctxt "Rating"
+msgid "Not rated"
+msgstr "Pas de note"
+
+msgctxt "Rating"
+msgid "{} out of {}"
+msgstr "{} sur {}"
+
+msgctxt "CodeBlock"
+msgid "Copied"
+msgstr "Copié"
+
+msgctxt "CodeBlock"
+msgid "Copy"
+msgstr "Copier"
+
+msgctxt "Carousel"
+msgid "Previous"
+msgstr "Précédent"
+
+msgctxt "Carousel"
+msgid "Next"
+msgstr "Suivant"
+
+msgctxt "VideoPlayer"
+msgid "Playback position"
+msgstr "Position de lecture"
+
+msgctxt "VideoPlayer"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "VideoPlayer"
+msgid "Play"
+msgstr "Lire"
+
+msgctxt "VideoPlayer"
+msgid "Unmute"
+msgstr "Remettre le son"
+
+msgctxt "VideoPlayer"
+msgid "Mute"
+msgstr "Couper le son"
+
+msgctxt "VideoPlayer"
+msgid "Volume"
+msgstr "Volume"
+
+msgctxt "VideoPlayer"
+msgid "Chapters"
+msgstr "Chapitres"
+
+msgctxt "VideoPlayer"
+msgid "Subtitles and audio"
+msgstr "Sous-titres et audio"
+
+msgctxt "VideoPlayer"
+msgid "Subtitles"
+msgstr "Sous-titres"
+
+msgctxt "VideoPlayer"
+msgid "Off"
+msgstr "Désactivés"
+
+msgctxt "VideoPlayer"
+msgid "Audio track"
+msgstr "Piste audio"
+
+msgctxt "VideoPlayer"
+msgid "Exit full screen"
+msgstr "Quitter le plein écran"
+
+msgctxt "VideoPlayer"
+msgid "Full screen"
+msgstr "Plein écran"
+
+msgctxt "OnScreenKeyboard"
+msgid "On-screen keyboard"
+msgstr "Clavier à l’écran"
+
+msgctxt "OnScreenKeyboard"
+msgid "OK"
+msgstr "OK"
+
+msgctxt "OnScreenKeyboard"
+msgid "qwerty"
+msgstr "azerty"
+
+msgctxt "OnScreenKeyboard"
+msgid "Backspace"
+msgstr "Effacer"
+
+msgctxt "OnScreenKeyboard"
+msgid "Shift"
+msgstr "Majuscule"
+
+msgctxt "OnScreenKeyboard"
+msgid "Letters"
+msgstr "Lettres"
+
+msgctxt "OnScreenKeyboard"
+msgid "Symbols and accents"
+msgstr "Symboles et accents"
+
+msgctxt "OnScreenKeyboard"
+msgid "Space"
+msgstr "Espace"
+
+msgctxt "TrackList"
+msgid "Play"
+msgstr "Lire"
+
+msgctxt "TrackList"
+msgid "Pause"
+msgstr "Pause"
+
+msgctxt "TrackList"
+msgid "Favourite"
+msgstr "Favori"
+
+msgctxt "TrackList"
+msgid "More actions"
+msgstr "Plus d’actions"
+
+msgctxt "Waveform"
+msgid "Playback position"
+msgstr "Position de lecture"
+
+msgctxt "HeroBanner"
+msgid "Play the slides"
+msgstr "Relancer le défilement"
+
+msgctxt "HeroBanner"
+msgid "Pause the slides"
+msgstr "Arrêter le défilement"
+
+msgctxt "HeroBanner"
+msgid "Previous"
+msgstr "Précédent"
+
+msgctxt "HeroBanner"
+msgid "Next"
+msgstr "Suivant"
+
+msgctxt "RequestStatus"
+msgid "Requested"
+msgstr "Demandé"
+
+msgctxt "RequestStatus"
+msgid "Approved"
+msgstr "Approuvé"
+
+msgctxt "RequestStatus"
+msgid "Downloading"
+msgstr "Téléchargement"
+
+msgctxt "RequestStatus"
+msgid "Available"
+msgstr "Disponible"
+
+msgctxt "RequestStatus"
+msgid "Declined"
+msgstr "Refusé"
+
+msgctxt "RequestStatus"
+msgid "Failed"
+msgstr "Échec"
+
+msgctxt "MessageComposer"
+msgid "Write a message…"
+msgstr "Écrire un message…"
+
+msgctxt "MessageComposer"
+msgid "{} is typing…"
+msgstr "{} écrit…"
+
+msgctxt "MessageComposer"
+msgid "{} and {} are typing…"
+msgstr "{} et {} écrivent…"
+
+msgctxt "MessageComposer"
+msgid "Several people are typing…"
+msgstr "Plusieurs personnes écrivent…"
+
+msgctxt "MessageComposer"
+msgid "Remove {}"
+msgstr "Retirer {}"
+
+msgctxt "MessageComposer"
+msgid "Attach files"
+msgstr "Joindre des fichiers"
+
+msgctxt "MessageComposer"
+msgid "Send"
+msgstr "Envoyer"
+
+msgctxt "SplitButton"
+msgid "More actions"
+msgstr "Plus d’actions"
+
+msgctxt "SelectionBar"
+msgid "{} selected"
+msgstr "{} sélectionnés"
+
+msgctxt "SelectionBar"
+msgid "Clear selection"
+msgstr "Effacer la sélection"
+
+msgctxt "SelectionBar"
+msgid "Select all ({})"
+msgstr "Tout sélectionner ({})"
+
+msgctxt "AlphabetRail"
+msgid "Jump to a letter"
+msgstr "Aller à une lettre"
+
+msgctxt "Heatmap"
+msgid "Less"
+msgstr "Moins"
+
+msgctxt "Heatmap"
+msgid "More"
+msgstr "Plus"
+
+msgctxt "InlineEdit"
+msgid "Edit"
+msgstr "Modifier"
+
+msgctxt "MonthCalendar"
+msgid "Today"
+msgstr "Aujourd’hui"
+
+msgctxt "MonthCalendar"
+msgid "Previous month"
+msgstr "Mois précédent"
+
+msgctxt "MonthCalendar"
+msgid "Next month"
+msgstr "Mois suivant"
+
+msgctxt "MonthCalendar"
+msgid "Mon"
+msgstr "Lun."
+
+msgctxt "MonthCalendar"
+msgid "Tue"
+msgstr "Mar."
+
+msgctxt "MonthCalendar"
+msgid "Wed"
+msgstr "Mer."
+
+msgctxt "MonthCalendar"
+msgid "Thu"
+msgstr "Jeu."
+
+msgctxt "MonthCalendar"
+msgid "Fri"
+msgstr "Ven."
+
+msgctxt "MonthCalendar"
+msgid "Sat"
+msgstr "Sam."
+
+msgctxt "MonthCalendar"
+msgid "Sun"
+msgstr "Dim."
+
+msgctxt "MonthCalendar"
+msgid "Events: {}"
+msgstr "Événements : {}"
+
+msgctxt "MonthCalendar"
+msgid "Nothing on this day"
+msgstr "Rien ce jour-là"
+
+msgctxt "RuleBuilder"
+msgid "When"
+msgstr "Quand"
+
+msgctxt "RuleBuilder"
+msgid "If"
+msgstr "Si"
+
+msgctxt "RuleBuilder"
+msgid "Then"
+msgstr "Alors"
+
+msgctxt "RuleBuilder"
+msgid "In"
+msgstr "Dans"
+
+msgctxt "RuleBuilder"
+msgid "This happens"
+msgstr "Il se passe"
+
+msgctxt "RuleBuilder"
+msgid "Every time"
+msgstr "À chaque fois"
+
+msgctxt "RuleBuilder"
+msgid "Add a condition"
+msgstr "Ajouter une condition"
+
+msgctxt "RuleBuilder"
+msgid "Field"
+msgstr "Champ"
+
+msgctxt "RuleBuilder"
+msgid "Is equal to"
+msgstr "Est égal à"
+
+msgctxt "RuleBuilder"
+msgid "Remove the condition"
+msgstr "Retirer la condition"
+
+msgctxt "RuleBuilder"
+msgid "With"
+msgstr "Avec"
+
+msgctxt "RuleBuilder"
+msgid "Do this"
+msgstr "Faire"
+
+msgctxt "RuleBuilder"
+msgid "{} (optional)"
+msgstr "{} (facultatif)"
+
+msgctxt "RuleBuilder"
+msgid "Insert from the event"
+msgstr "Reprendre de l’événement"
+
+msgctxt "NavBar"
+msgid "Main navigation"
+msgstr "Navigation principale"

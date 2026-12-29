@@ -1,6 +1,6 @@
 import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius, ChanSpace } from "tokens.slint";
 import { ChanIcons } from "icons.slint";
-import { FocusRing, Icon } from "common.slint";
+import { FocusRing, Icon, Pressable } from "common.slint";
 import { TextField } from "fields.slint";
 
 export struct NavItem {
@@ -24,38 +24,6 @@ export struct CommandEntry {
     hint: string,
     /** Titre de groupe affiché avant l'élément ; vide = même groupe que le précédent. */
     group: string,
-}
-
-/** Zone cliquable focusable : Entrée et Espace activent, anneau au focus clavier. */
-export component Pressable {
-    in property <bool> enabled: true;
-    /** Off when a parent handles the keyboard for its children. */
-    in property <bool> focusable: true;
-    in property <length> radius;
-    in property <bool> ring: true;
-    out property <bool> hovered: area.has-hover;
-    out property <bool> pressed: area.pressed;
-    out property <bool> focused: fs.has-focus;
-    out property <bool> keyboard-focus;
-    callback activated();
-    callback key(event: KeyEvent) -> EventResult;
-    forward-focus: fs;
-    @children
-    FocusRing { shown: root.ring && root.keyboard-focus && fs.has-focus; radius: root.radius; }
-    area := TouchArea {
-        enabled: root.enabled;
-        mouse-cursor: root.enabled ? pointer : not-allowed;
-        clicked => { root.activated(); }
-    }
-    fs := FocusScope {
-        enabled: root.enabled && root.focusable;
-        focus-on-click: false;
-        focus-changed-event(reason) => { root.keyboard-focus = self.has-focus && reason == FocusReason.tab-navigation; }
-        key-pressed(event) => {
-            if event.text == Key.Return || event.text == Key.Space { root.activated(); return accept; }
-            root.key(event)
-        }
-    }
 }
 
 /** Barre du haut commune à toutes les apps. Les actions de droite passent en enfants. */
@@ -165,7 +133,149 @@ export component TopBar inherits Rectangle {
     }
 }
 
-/** Barre latérale réductible (264 px ouverte, 76 px repliée). */
+export enum SidebarSide { left, right, top }
+
+/** One entry of `Sidebar` and `NavBar`. */
+component NavRow inherits Pressable {
+    in property <NavItem> item;
+    in property <bool> current;
+    /** Name written small under the icon. */
+    in property <bool> compact;
+    in property <bool> fill-current;
+    in property <float> label-opacity: 1;
+    in property <length> label-shift;
+    /** Collapsed bar: the name shows in a tooltip. */
+    in property <bool> tooltip;
+    in property <bool> tooltip-left;
+    out property <length> wanted: root.compact ? 92px * ChanTheme.type-scale : 64px + label.preferred-width;
+    property <color> ink: root.current ? ChanTheme.accent-text : ChanTheme.text-muted;
+    radius: 16px;
+    accessible-role: button;
+    accessible-label: root.item.label;
+    accessible-item-selected: root.current;
+    accessible-action-default => { root.activated(); }
+    Rectangle {
+        border-radius: 16px;
+        background: root.current ? (root.fill-current ? ChanTheme.accent-soft : transparent) : root.hovered ? ChanTheme.active : transparent;
+        animate background { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
+    }
+    Icon {
+        x: root.compact ? (parent.width - self.width) / 2 : 14px;
+        y: root.compact ? 9px : (parent.height - self.height) / 2;
+        source: root.item.icon;
+        size: ChanSize.icon-l;
+        color: root.ink;
+    }
+    label := Text {
+        x: root.compact ? 4px : 48px + root.label-shift;
+        y: root.compact ? 13px + ChanSize.icon-l : (parent.height - self.height) / 2;
+        width: parent.width - (root.compact ? 8px : 56px);
+        text: root.item.label;
+        color: root.ink;
+        font-size: root.compact ? ChanType.small-size : ChanType.body-bold-size;
+        font-weight: root.compact ? ChanType.label-weight : ChanType.body-bold-weight;
+        horizontal-alignment: root.compact ? center : left;
+        opacity: root.label-opacity;
+        overflow: root.compact ? elide : clip;
+        accessible-role: none;
+    }
+    Rectangle {
+        x: root.tooltip-left ? -self.width - 12px : parent.width + 12px;
+        width: tip.preferred-width + 28px;
+        height: 36px;
+        y: (parent.height - self.height) / 2;
+        visible: root.tooltip;
+        opacity: root.hovered || root.keyboard-focus ? 1 : 0;
+        animate opacity { duration: ChanMotion.duration-press; easing: ChanMotion.easing-enter; }
+        border-radius: 12px;
+        background: ChanTheme.text;
+        tip := Text { text: root.item.label; color: ChanTheme.background; font-size: ChanType.small-size; font-weight: ChanType.title3-weight; accessible-role: none; }
+    }
+}
+
+component NavLogo inherits Rectangle {
+    in property <string> initial;
+    width: 40px;
+    height: 40px;
+    border-radius: 14px;
+    background: ChanTheme.accent;
+    Text { text: root.initial; color: ChanTheme.on-accent; font-size: 20px; font-weight: ChanType.title3-weight; accessible-role: none; }
+}
+
+/** Background of `Sidebar` and `NavBar`: a card when floating. */
+component NavPanel inherits Rectangle {
+    in property <bool> floating;
+    background: ChanTheme.bar;
+    border-radius: root.floating ? ChanRadius.window : 0;
+    border-width: root.floating ? 1px : 0;
+    border-color: ChanTheme.border;
+    drop-shadow-offset-y: root.floating ? ChanTheme.shadow-card-y : 0;
+    drop-shadow-blur: root.floating ? ChanTheme.shadow-card-blur : 0;
+    drop-shadow-color: root.floating ? ChanTheme.shadow-card-color : transparent;
+}
+
+/** The entries of a `Sidebar` in a row, above the page. Left and right arrows move between them. */
+export component NavBar inherits Rectangle {
+    in property <[NavItem]> items;
+    in-out property <int> current-index;
+    in property <string> label;
+    in property <string> brand: "Chan";
+    in property <string> initial: "C";
+    /** Each name is written small under its icon. */
+    in property <bool> compact;
+    /** Detached from the edges, like a card. */
+    in property <bool> floating;
+    callback selected(index: int);
+    property <length> gap: root.floating ? 12px : 0;
+    property <length> item-height: ChanSize.sidebar-item + (root.compact ? 14px : 0);
+    height: root.item-height + 16px + 2 * root.gap;
+    horizontal-stretch: 1;
+    accessible-role: navigation;
+    accessible-label: root.label != "" ? root.label : @tr("Main navigation");
+    function choose(i: int) {
+        if i >= 0 && i < root.items.length { root.current-index = i; root.selected(i); }
+    }
+    NavPanel {
+        x: root.gap;
+        y: root.gap;
+        width: root.width - 2 * root.gap;
+        height: root.height - 2 * root.gap;
+        floating: root.floating;
+        if !root.floating: Rectangle { y: parent.height - 1px; height: 1px; background: ChanTheme.border; }
+        HorizontalLayout {
+            padding: 8px;
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 24px;
+            HorizontalLayout {
+                horizontal-stretch: 0;
+                spacing: 12px;
+                VerticalLayout { alignment: center; NavLogo { initial: root.initial; } }
+                if !root.compact: Text { text: root.brand; color: ChanTheme.text; font-size: 18px; font-weight: ChanType.title3-weight; vertical-alignment: center; }
+            }
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                spacing: ChanSize.sidebar-gap;
+                for item[i] in root.items: NavRow {
+                    width: self.wanted;
+                    item: item;
+                    current: i == root.current-index;
+                    fill-current: true;
+                    compact: root.compact;
+                    activated => { root.choose(i); }
+                    key(event) => {
+                        if event.text == Key.RightArrow { root.choose(i + 1); return accept; }
+                        if event.text == Key.LeftArrow { root.choose(i - 1); return accept; }
+                        reject
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Side navigation of an app. For the same entries above the page, see `NavBar`. */
 export component Sidebar inherits Rectangle {
     in property <[NavItem]> items;
     in-out property <int> current-index;
@@ -173,165 +283,143 @@ export component Sidebar inherits Rectangle {
     in property <string> heading;
     in property <string> brand: "Chan";
     in property <string> initial: "C";
+    /** Placed on the right of the page: the line and the tooltips change side. */
+    in property <bool> on-right;
+    /** Narrow bar that does not collapse: each name is written small under its icon. */
+    in property <bool> compact;
+    /** Detached from the edges, like a card. */
+    in property <bool> floating;
     callback selected(index: int);
-    property <length> step: ChanSize.sidebar-item + ChanSize.sidebar-gap;
-    width: root.collapsed ? ChanSize.sidebar-collapsed : ChanSize.sidebar-open;
+    property <bool> folded: root.collapsed && !root.compact;
+    property <length> gap: root.floating ? 12px : 0;
+    property <length> item-height: ChanSize.sidebar-item + (root.compact ? 14px : 0);
+    property <length> step: root.item-height + ChanSize.sidebar-gap;
+    property <length> side-padding: root.compact ? 8px : 14px;
+    width: (root.compact ? 108px * ChanTheme.type-scale : root.folded ? ChanSize.sidebar-collapsed : ChanSize.sidebar-open) + 2 * root.gap;
     animate width { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-enter; }
-    background: ChanTheme.bar;
     accessible-role: navigation;
     accessible-label: root.heading != "" ? root.heading : @tr("Main navigation");
     // Les libellés partent vite et reviennent après l'ouverture.
-    property <float> label-opacity: root.collapsed ? 0 : 1;
+    property <float> label-opacity: root.folded ? 0 : 1;
     // Les libellés glissent de 8 px en même temps qu'ils s'effacent.
     property <length> label-shift: (1 - root.label-opacity) * -8px;
     animate label-opacity {
-        duration: root.collapsed ? ChanMotion.duration-press : ChanMotion.duration-base;
-        delay: root.collapsed ? 0 : ChanMotion.duration-stagger;
-        easing: root.collapsed ? ChanMotion.easing-exit : ChanMotion.easing-enter;
+        duration: root.folded ? ChanMotion.duration-press : ChanMotion.duration-base;
+        delay: root.folded ? 0 : ChanMotion.duration-stagger;
+        easing: root.folded ? ChanMotion.easing-exit : ChanMotion.easing-enter;
     }
 
-    Rectangle { x: parent.width - 1px; width: 1px; background: ChanTheme.border; }
+    // shortcut: la navigation par flèches déplace la sélection (pas seulement le focus), comme les onglets.
+    function choose(i: int) {
+        if i >= 0 && i < root.items.length { root.current-index = i; root.selected(i); }
+    }
 
-    VerticalLayout {
-        padding: 14px;
-        spacing: 14px;
-        HorizontalLayout {
-            height: 44px;
-            padding-left: 4px;
-            spacing: 12px;
+    NavPanel {
+        x: root.gap;
+        y: root.gap;
+        width: root.width - 2 * root.gap;
+        height: root.height - 2 * root.gap;
+        floating: root.floating;
+        if !root.floating: Rectangle { x: root.on-right ? 0 : parent.width - 1px; width: 1px; background: ChanTheme.border; }
+
+        VerticalLayout {
+            padding: 14px;
+            padding-left: root.side-padding;
+            padding-right: root.side-padding;
+            spacing: 14px;
             Rectangle {
-                width: 40px;
-                height: 40px;
-                y: 2px;
-                border-radius: 14px;
-                background: ChanTheme.accent;
-                Text { text: root.initial; color: ChanTheme.on-accent; font-size: 20px; font-weight: ChanType.title3-weight; accessible-role: none; }
-            }
-            Text {
-                text: root.brand;
-                color: ChanTheme.text;
-                font-size: 18px;
-                font-weight: ChanType.title3-weight;
-                vertical-alignment: center;
-                opacity: root.label-opacity;
-                overflow: clip;
-            }
-        }
-        if root.heading != "": HorizontalLayout {
-          padding-left: 14px;
-          Text {
-            height: 18px;
-            text: root.heading;
-            color: ChanTheme.text-muted;
-            font-size: ChanType.small-size;
-            font-weight: ChanType.title3-weight;
-            opacity: root.label-opacity;
-            overflow: clip;
-            accessible-role: none;
-          }
-        }
-        Rectangle {
-            height: root.items.length * root.step - ChanSize.sidebar-gap;
-            // Indicateur qui glisse sous l'élément actif.
-            Rectangle {
-                y: root.current-index * root.step;
-                height: ChanSize.sidebar-item;
-                border-radius: 16px;
-                background: ChanTheme.accent-soft;
-                animate y { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
-            }
-            for item[i] in root.items: Pressable {
-                width: parent.width;
-                y: i * root.step;
-                height: ChanSize.sidebar-item;
-                radius: 16px;
-                accessible-role: button;
-                accessible-label: item.label;
-                accessible-item-selected: i == root.current-index;
-                accessible-action-default => { root.current-index = i; root.selected(i); }
-                activated => { root.current-index = i; root.selected(i); }
-                key(event) => {
-                    if event.text == Key.DownArrow { root.focus-item(i + 1); return accept; }
-                    if event.text == Key.UpArrow { root.focus-item(i - 1); return accept; }
-                    reject
-                }
-                Rectangle {
-                    border-radius: 16px;
-                    background: parent.hovered && i != root.current-index ? ChanTheme.active : transparent;
-                    animate background { duration: ChanMotion.duration-base; easing: ChanMotion.easing-soft; }
-                }
-                Icon {
-                    x: 14px;
-                    source: item.icon;
-                    size: ChanSize.icon-l;
-                    color: i == root.current-index ? ChanTheme.accent-text : ChanTheme.text-muted;
-                }
-                Text {
-                    x: 48px + root.label-shift;
+                height: 44px;
+                NavLogo { x: root.compact ? (parent.width - self.width) / 2 : 4px; initial: root.initial; }
+                if !root.compact: Text {
+                    x: 56px;
                     width: parent.width - 56px;
-                    text: item.label;
-                    color: i == root.current-index ? ChanTheme.accent-text : ChanTheme.text-muted;
-                    font-size: ChanType.body-bold-size;
-                    font-weight: ChanType.body-bold-weight;
-                    vertical-alignment: center;
+                    text: root.brand;
+                    color: ChanTheme.text;
+                    font-size: 18px;
+                    font-weight: ChanType.title3-weight;
+                    opacity: root.label-opacity;
+                    overflow: clip;
+                }
+            }
+            if root.heading != "" && !root.compact: Rectangle {
+                height: 18px;
+                Text {
+                    x: 14px;
+                    width: parent.width - 14px;
+                    text: root.heading;
+                    color: ChanTheme.text-muted;
+                    font-size: ChanType.small-size;
+                    font-weight: ChanType.title3-weight;
                     opacity: root.label-opacity;
                     overflow: clip;
                     accessible-role: none;
                 }
-                // Infobulle quand la barre est repliée.
+            }
+            Rectangle {
+                height: root.items.length * root.step - ChanSize.sidebar-gap;
+                // Indicateur qui glisse sous l'élément actif.
                 Rectangle {
-                    x: parent.width + 12px;
-                    width: tip.preferred-width + 28px;
-                    height: 36px;
-                    y: (parent.height - self.height) / 2;
-                    visible: root.collapsed;
-                    opacity: parent.hovered || parent.keyboard-focus ? 1 : 0;
-                    animate opacity { duration: ChanMotion.duration-press; easing: ChanMotion.easing-enter; }
-                    border-radius: 12px;
-                    background: ChanTheme.text;
-                    tip := Text { text: item.label; color: ChanTheme.background; font-size: ChanType.small-size; font-weight: ChanType.title3-weight; accessible-role: none; }
+                    y: root.current-index * root.step;
+                    height: root.item-height;
+                    border-radius: 16px;
+                    background: ChanTheme.accent-soft;
+                    animate y { duration: ChanMotion.duration-base; easing: ChanMotion.easing-enter; }
+                }
+                for item[i] in root.items: NavRow {
+                    width: parent.width;
+                    y: i * root.step;
+                    height: root.item-height;
+                    item: item;
+                    current: i == root.current-index;
+                    compact: root.compact;
+                    label-opacity: root.label-opacity;
+                    label-shift: root.label-shift;
+                    tooltip: root.folded;
+                    tooltip-left: root.on-right;
+                    activated => { root.choose(i); }
+                    key(event) => {
+                        if event.text == Key.DownArrow { root.choose(i + 1); return accept; }
+                        if event.text == Key.UpArrow { root.choose(i - 1); return accept; }
+                        reject
+                    }
+                }
+            }
+            Rectangle { vertical-stretch: 1; }
+            if !root.compact: Pressable {
+                height: ChanSize.sidebar-item;
+                radius: 16px;
+                accessible-role: button;
+                accessible-label: root.collapsed ? @tr("Expand menu") : @tr("Collapse menu");
+                accessible-expandable: true;
+                accessible-expanded: !root.collapsed;
+                accessible-action-default => { root.collapsed = !root.collapsed; }
+                activated => { root.collapsed = !root.collapsed; }
+                Rectangle {
+                    border-radius: 16px;
+                    background: parent.hovered ? ChanTheme.active : transparent;
+                }
+                Icon {
+                    x: 14px;
+                    source: ChanIcons.chevrons-left;
+                    size: ChanSize.icon-l;
+                    color: ChanTheme.text-muted;
+                    transform-origin: { x: self.width / 2, y: self.height / 2 };
+                    transform-rotation: root.collapsed != root.on-right ? 180deg : 0deg;
+                    animate transform-rotation { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-enter; }
+                }
+                Text {
+                    x: 48px;
+                    width: parent.width - 56px;
+                    text: @tr("Collapse menu");
+                    color: ChanTheme.text-muted;
+                    font-size: ChanType.body-bold-size;
+                    font-weight: ChanType.body-bold-weight;
+                    opacity: root.label-opacity;
+                    overflow: clip;
+                    accessible-role: none;
                 }
             }
         }
-        Rectangle { vertical-stretch: 1; }
-        Pressable {
-            height: ChanSize.sidebar-item;
-            radius: 16px;
-            accessible-role: button;
-            accessible-label: root.collapsed ? @tr("Expand menu") : @tr("Collapse menu");
-            accessible-expandable: true;
-            accessible-expanded: !root.collapsed;
-            accessible-action-default => { root.collapsed = !root.collapsed; }
-            activated => { root.collapsed = !root.collapsed; }
-            Rectangle {
-                border-radius: 16px;
-                background: parent.hovered ? ChanTheme.active : transparent;
-            }
-            Icon {
-                x: 14px;
-                source: ChanIcons.chevrons-left;
-                size: ChanSize.icon-l;
-                color: ChanTheme.text-muted;
-                transform-origin: { x: self.width / 2, y: self.height / 2 };
-                transform-rotation: root.collapsed ? 180deg : 0deg;
-                animate transform-rotation { duration: ChanMotion.duration-slow; easing: ChanMotion.easing-enter; }
-            }
-            Text {
-                x: 48px;
-                text: @tr("Collapse menu");
-                color: ChanTheme.text-muted;
-                font-size: ChanType.body-bold-size;
-                font-weight: ChanType.body-bold-weight;
-                vertical-alignment: center;
-                opacity: root.label-opacity;
-                accessible-role: none;
-            }
-        }
-    }
-
-    // shortcut: la navigation par flèches déplace la sélection (pas seulement le focus), comme les onglets.
-    function focus-item(i: int) {
-        if i >= 0 && i < root.items.length { root.current-index = i; root.selected(i); }
     }
 }
 
@@ -594,6 +682,12 @@ export component Menu {
     in property <image> icon;
     in property <[MenuEntry]> items;
     in property <bool> align-end;
+    in property <bool> enabled: true;
+    /** Of an icon trigger, e.g. on a coloured background. */
+    in property <color> icon-color: ChanTheme.text-muted;
+    in property <color> hover-color: ChanTheme.active;
+    /** Hovered or open. */
+    out property <bool> lit: trigger.hovered || root.open;
     callback activated(index: int);
     // is-open repasse à false aussi quand un clic à l'extérieur ferme le menu.
     property <bool> open: popup.is-open;
@@ -623,8 +717,10 @@ export component Menu {
         width: root.width;
         height: root.height;
         radius: root.height / 2;
+        enabled: root.enabled;
         accessible-role: button;
         accessible-label: root.icon-only ? root.label : root.text;
+        accessible-enabled: root.enabled;
         accessible-expandable: true;
         accessible-expanded: root.open;
         accessible-action-default => { root.show(); }
@@ -637,14 +733,14 @@ export component Menu {
             border-radius: self.height / 2;
             border-width: root.icon-only ? 0 : 1px;
             border-color: ChanTheme.border-strong;
-            background: parent.hovered || root.open ? ChanTheme.active : root.icon-only ? transparent : ChanTheme.surface;
+            background: root.lit ? root.hover-color : root.icon-only ? transparent : ChanTheme.surface;
         }
         row := HorizontalLayout {
             padding-left: root.icon-only ? 0 : 20px;
             padding-right: root.icon-only ? 0 : 16px;
             spacing: 8px;
             alignment: center;
-            if root.icon-only: Icon { y: (parent.height - self.height) / 2; source: root.icon; color: ChanTheme.text-muted; }
+            if root.icon-only: Icon { y: (parent.height - self.height) / 2; source: root.icon; color: root.icon-color; }
             if !root.icon-only: Text {
                 text: root.text;
                 color: ChanTheme.text;

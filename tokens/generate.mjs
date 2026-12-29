@@ -30,6 +30,13 @@ export function flatten(node, path = []) {
 const SHARED_GROUPS = ['font', 'typography', 'space', 'radius', 'size', 'motion', 'breakpoint'];
 const shared = (t) => SHARED_GROUPS.flatMap((g) => flatten(t[g], [g]));
 
+/**
+ * Display density: the size of the controls and of the text is multiplied by these factors.
+ * Compact keeps the text size (still readable) and brings the 44 px controls to 36 px: for mouse use only.
+ */
+export const DENSITIES = { compact: { size: 0.82, type: 1 }, tv: { size: 1.3, type: 1.3 } };
+const followsDensity = (path) => /^size-(control-|touch-min|icon-|sidebar-item)/.test(path.map(kebab).join('-'));
+
 // ---------- CSS ----------
 
 const cssFamily = (list) => list.map((f) => (GENERIC_FONTS.has(f) ? f : `"${f}"`)).join(', ');
@@ -42,12 +49,12 @@ function cssVars({ path, type, value }) {
     case 'fontFamily':
       return [[name, cssFamily(value)]];
     case 'typography':
-      return [[name, `${value.fontWeight} ${value.fontSize}/${value.lineHeight} var(--chanui-font-family-${value.fontFamily})`]];
+      return [[name, `${value.fontWeight} calc(${value.fontSize} * var(--chanui-density-type))/${value.lineHeight} var(--chanui-font-family-${value.fontFamily})`]];
     default:
       if (Array.isArray(value)) return value.map((v, i) => [`${name}-${i}`, String(v)]);
       // Les règles textuelles ou booléennes de motion.rules sont vérifiées par les tests, pas exposées.
       if (typeof value === 'boolean' || (type === 'other' && typeof value === 'string')) return [];
-      return [[name, String(value)]];
+      return [[name, followsDensity(path) ? `calc(${value} * var(--chanui-density-size))` : String(value)]];
   }
 }
 
@@ -61,7 +68,8 @@ export function buildCss(t) {
   const indent = (s) => s.replace(/^/gm, '  ');
   return [
     `/* ${HEADER} */`,
-    block(':root', [...all, ...theme('light')], ['color-scheme: light;']),
+    block(':root', [...all, ...theme('light')], ['color-scheme: light;', '--chanui-density-size: 1;', '--chanui-density-type: 1;']),
+    ...Object.entries(DENSITIES).map(([name, d]) => block(`:root[data-chanui-density="${name}"]`, [['--chanui-density-size', d.size], ['--chanui-density-type', d.type]])),
     `@media (prefers-color-scheme: dark) {\n${indent(block(':root:not([data-chanui-theme="light"])', theme('dark'), ['color-scheme: dark;']))}\n}`,
     block(':root[data-chanui-theme="dark"]', theme('dark'), ['color-scheme: dark;']),
     // Mouvement réduit : durées quasi nulles ; les boucles sont coupées par chaque composant.
@@ -96,7 +104,7 @@ function slintProps({ path, type, value }, t) {
   const name = slintName(path);
   switch (type) {
     case 'dimension':
-      return [[name, 'length', value]];
+      return [[name, 'length', followsDensity(path) ? `${value} * ChanTheme.size-scale` : value]];
     case 'duration':
       return [[name, 'duration', value]];
     case 'cubicBezier':
@@ -111,7 +119,7 @@ function slintProps({ path, type, value }, t) {
       // shortcut: Slint n'a pas de hauteur de ligne sur Text ; lineHeight est ignoré côté natif.
       return [
         [`${name}-family`, 'string', `"${t.font.family[value.fontFamily].$value[0]}"`],
-        [`${name}-size`, 'length', value.fontSize],
+        [`${name}-size`, 'length', `${value.fontSize} * ChanTheme.type-scale`],
         [`${name}-weight`, 'int', String(value.fontWeight)],
       ];
     default:
@@ -136,7 +144,12 @@ export function buildSlint(t) {
     }
   }
   out.push(
+    '/** Display density: normal, compact (mouse only), or tv (seen from the sofa). */',
+    'export enum ChanDensity { normal, compact, tv }',
+    '',
     'export global ChanTheme {',
+    '    in-out property <ChanDensity> density: normal;',
+    ...['size', 'type'].map((k) => `    out property <float> ${k}-scale: density == ChanDensity.compact ? ${DENSITIES.compact[k]} : density == ChanDensity.tv ? ${DENSITIES.tv[k]} : 1;`),
     '    in-out property <bool> dark: Palette.color-scheme == ColorScheme.dark;',
     '    // Les `animate` suivent déjà le réglage « réduire les animations » du système (Slint) ;',
     '    // cette propriété coupe en plus les boucles (indicateur de chargement, squelette).',

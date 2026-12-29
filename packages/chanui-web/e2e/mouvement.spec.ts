@@ -8,7 +8,7 @@ test('segments : la pastille se place sous l’option choisie', async ({ page })
   await page.getByRole('radio', { name: 'Month' }).click();
   const box = await page.getByRole('radio', { name: 'Month' }).boundingBox();
   await expect(async () => {
-    const pill = await page.locator('.chanui-segmented .pill').first().boundingBox();
+    const pill = await page.getByRole('radiogroup', { name: 'Period' }).locator('.pill').boundingBox();
     expect(Math.abs(pill!.x - box!.x)).toBeLessThan(1);
     expect(Math.abs(pill!.width - box!.width)).toBeLessThan(1);
   }).toPass();

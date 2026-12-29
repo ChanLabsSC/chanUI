@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { Component, Snippet } from 'svelte';
+  import { getContext, type Component, type Snippet } from 'svelte';
+  import { normalize } from '../text';
 
   type Props = {
     label: string;
@@ -13,9 +14,12 @@
   };
 
   let { label, description, icon, children }: Props = $props();
+  /** Search of the surrounding SettingsPage. Hidden and not removed: the control keeps its state. */
+  const search = getContext<{ query: string } | undefined>('chanui-settings');
+  const hidden = $derived(!normalize(`${label} ${description ?? ''}`).includes(normalize(search?.query.trim() ?? '')));
 </script>
 
-<div class="chanui-setting">
+<div class="chanui-setting" {hidden}>
   {#if icon}
     {@const Icon = icon}
     <span class="icon"><Icon size={20} aria-hidden="true" /></span>
@@ -34,6 +38,9 @@
     align-items: center;
     gap: var(--chanui-space-8) var(--chanui-space-16);
     padding: 14px 18px;
+  }
+  .chanui-setting[hidden] {
+    display: none;
   }
   .icon {
     display: flex;

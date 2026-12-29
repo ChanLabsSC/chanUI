@@ -10,6 +10,8 @@ include!("shared/data.rs");
 include!("shared/inputs.rs");
 include!("shared/pages.rs");
 include!("shared/media.rs");
+include!("shared/more.rs");
+include!("shared/extras.rs");
 
 const COMMANDS: [(&str, &str, &str); 4] = [
     ("Nouveau déploiement", "Deploy", "Actions"),
@@ -42,18 +44,23 @@ fn main() -> Result<(), slint::PlatformError> {
     galerie.set_commands(Rc::new(VecModel::from(filter_commands(""))).into());
 
     let next_id = Rc::new(std::cell::Cell::new(1));
+    let past = wire_notifications(&galerie);
     galerie.on_show_toast({
-        let toasts = toasts.clone();
+        let (toasts, past, weak) = (toasts.clone(), past.clone(), galerie.as_weak());
         move |kind| {
             let (title, description, tone, action, progress) = match kind {
                 0 => ("Déploiement terminé", "Panel de comptes est en ligne.", Tone::Success, "", -1.0),
                 1 => ("Nouvelle version disponible", "Une mise à jour est prête.", Tone::Info, "", -1.0),
                 2 => ("Échec de la synchronisation", "Le serveur ne répond pas.", Tone::Error, "Réessayer", -1.0),
                 3 => ("Déploiement en cours", "Construction de l’image…", Tone::Accent, "", 64.0),
+                5 => ("Liste effacée", "", Tone::Neutral, "Annuler", -1.0),
+                6 => ("Liste rétablie", "", Tone::Success, "", -1.0),
                 _ => ("Déploiement supprimé", "", Tone::Success, "", -1.0),
             };
             let id = next_id.get();
             next_id.set(id + 1);
+            past.insert(0, NotificationEntry { title: title.into(), description: description.into(), time: "à l’instant".into(), tone, unread: true });
+            weak.unwrap().set_unread(weak.unwrap().get_unread() + 1);
             toasts.push(ToastData {
                 id,
                 title: title.into(),
@@ -63,6 +70,15 @@ fn main() -> Result<(), slint::PlatformError> {
                 progress,
                 auto_dismiss: progress < 0.0,
             });
+        }
+    });
+    // Undo: the app puts the item back. Without a click, the toast leaves and nothing more happens.
+    galerie.on_toast_action({
+        let (toasts, weak) = (toasts.clone(), galerie.as_weak());
+        move |id| {
+            if toasts.iter().any(|t| t.id == id && t.title == "Liste effacée") {
+                weak.unwrap().invoke_show_toast(6);
+            }
         }
     });
     galerie.on_dismiss_toast({
@@ -119,6 +135,8 @@ fn main() -> Result<(), slint::PlatformError> {
     wire_inputs(&galerie);
     wire_pages(&galerie);
     wire_media(&galerie);
+    wire_more(&galerie);
+    wire_extras(&galerie);
     galerie.run()
 }
 

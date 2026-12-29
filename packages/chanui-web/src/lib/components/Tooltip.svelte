@@ -9,7 +9,7 @@
 
   type Props = {
     text: string;
-    placement?: 'top' | 'bottom' | 'right';
+    placement?: 'top' | 'bottom' | 'right' | 'left';
     /** Reçoit les attributs à poser sur l'élément déclencheur (un vrai bouton ou lien). */
     children: Snippet<[{ 'aria-describedby': string }]>;
   };
@@ -32,7 +32,7 @@
     if (open) warmUntil = Date.now() + duration('slow');
     open = false;
   }
-  const offset = $derived(placement === 'right' ? { x: -4 } : { y: placement === 'top' ? 4 : -4 });
+  const offset = $derived(placement === 'right' ? { x: -4 } : placement === 'left' ? { x: 4 } : { y: placement === 'top' ? 4 : -4 });
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && hide()} />
@@ -63,6 +63,7 @@
   .top { bottom: calc(100% + 8px); left: 50%; translate: -50% 0; }
   .bottom { top: calc(100% + 8px); left: 50%; translate: -50% 0; }
   .right { left: calc(100% + 12px); top: 50%; translate: 0 -50%; }
+  .left { right: calc(100% + 12px); top: 50%; translate: 0 -50%; }
   .bubble {
     display: block;
     padding: 7px 12px;

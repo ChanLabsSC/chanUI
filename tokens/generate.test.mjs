@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { build, flatten, loadTokens, parseShadow, OUTPUTS } from './generate.mjs';
+import { build, DENSITIES, flatten, loadTokens, parseShadow, OUTPUTS } from './generate.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const t = loadTokens();
@@ -34,6 +34,15 @@ test('le mouvement réduit ne touche pas la fermeture automatique des toasts', (
   const { slint, css } = build(t);
   assert.match(slint, /toast-stack-auto-dismiss: 7000ms;/);
   assert.doesNotMatch(css.split('prefers-reduced-motion')[1], /auto-dismiss/);
+});
+
+test('density scales the controls and the text', () => {
+  const { css, slint } = build(t);
+  assert.match(css, /--chanui-size-control-m: calc\(44px \* var\(--chanui-density-size\)\);/);
+  assert.match(css, /--chanui-size-sidebar-item: calc/);
+  assert.match(slint, /control-m: 44px \* ChanTheme\.size-scale;/);
+  assert.match(slint, /body-size: 15px \* ChanTheme\.type-scale;/);
+  assert.ok(DENSITIES.tv.size > 1 && DENSITIES.compact.type === 1);
 });
 
 test('analyse des ombres', () => {

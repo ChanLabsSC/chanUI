@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Component } from 'svelte';
+  import type { Component, Snippet } from 'svelte';
   import { ChevronDown } from '@lucide/svelte';
   import { enter, exit } from '../motion';
 
@@ -20,12 +20,21 @@
     /** Icône seule à la place du libellé (le libellé devient le nom accessible). */
     icon?: Component<any>;
     align?: 'start' | 'end';
+    /** Your own trigger: spread the received properties on a `Button`. */
+    trigger?: Snippet<[TriggerProps]>;
+  };
+  type TriggerProps = {
+    'aria-haspopup': 'menu';
+    'aria-expanded': boolean;
+    'aria-controls': string | undefined;
+    onclick: () => void;
+    onkeydown: (e: KeyboardEvent) => void;
   };
 
-  let { label, items, icon, align = 'start' }: Props = $props();
+  let { label, items, icon, align = 'start', trigger }: Props = $props();
   const id = $props.id();
   let open = $state(false);
-  let trigger: HTMLButtonElement;
+  let root: HTMLElement;
   let menu = $state<HTMLElement>();
 
   const focusables = () => [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]:not([disabled])') ?? [])];
@@ -38,7 +47,7 @@
   }
   function close(returnFocus = true) {
     open = false;
-    if (returnFocus) trigger.focus();
+    if (returnFocus) root.querySelector<HTMLElement>('[aria-haspopup="menu"]')?.focus();
   }
   function choose(item: MenuItem) {
     close();
@@ -64,14 +73,16 @@
     else return;
     e.preventDefault();
   }
+  const triggerProps = $derived<TriggerProps>({
+    'aria-haspopup': 'menu', 'aria-expanded': open, 'aria-controls': open ? id : undefined, onclick: () => (open ? close() : show()), onkeydown: onTriggerKey,
+  });
 </script>
 
 <svelte:window onpointerdown={(e) => open && !menu?.parentElement?.contains(e.target as Node) && close(false)} />
 
-<div class="chanui-menu">
-  <button bind:this={trigger} type="button" class="trigger" class:icon-only={icon} aria-haspopup="menu" aria-expanded={open}
-    aria-controls={open ? id : undefined} aria-label={icon ? label : undefined} onclick={() => (open ? close() : show())}
-    onkeydown={onTriggerKey}>
+<div bind:this={root} class="chanui-menu">
+  {#if trigger}{@render trigger(triggerProps)}{:else}
+  <button {...triggerProps} type="button" class="trigger" class:icon-only={icon} aria-label={icon ? label : undefined}>
     {#if icon}
       {@const Icon = icon}
       <Icon size={18} aria-hidden="true" />
@@ -79,6 +90,7 @@
       {label}<ChevronDown size={16} aria-hidden="true" />
     {/if}
   </button>
+  {/if}
   {#if open}
     <div bind:this={menu} {id} role="menu" aria-label={label} tabindex="-1" class="list {align}" onkeydown={onMenuKey}
       in:enter={{ y: -4, scale: 0.97 }} out:exit={{ y: -4, scale: 0.97 }}>

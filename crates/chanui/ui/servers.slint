@@ -1,0 +1,424 @@
+// Servers and tasks: chart, timeline, service status, job queue, lost connection, past notifications.
+// The figures of the chart are prepared by `chanui::data::chart`.
+import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon, Spinner, Tone, ChanTone } from "common.slint";
+import { Button } from "button.slint";
+import { ChanToneIcon, Badge, Counter, ProgressBar } from "feedback.slint";
+import { Popover } from "panels.slint";
+
+export struct ChartPoint {
+    label: string,
+    /** Value as it is written. */
+    value: string,
+    /** 0 to 1: height in the chart. */
+    level: float,
+}
+
+/** Bars, or a line when `line-path` is given. One series of values from 0 up. */
+export component Chart inherits Rectangle {
+    in property <string> title;
+    in property <[ChartPoint]> points;
+    /** Marks of the axis; `value` is not used. */
+    in property <[ChartPoint]> marks;
+    in property <string> line-path;
+    in property <length> plot-height: 220px;
+    in property <length> axis-width: 40px;
+    property <bool> line: root.line-path != "";
+    property <int> active: -1;
+    property <bool> keyboard;
+    property <length> column: plot.width / Math.max(1, root.points.length);
+    // One label out of `every`, so they never overlap.
+    property <int> every: Math.max(1, Math.ceil(root.points.length / Math.max(1, Math.floor(plot.width / (56px * ChanTheme.type-scale)))));
+    min-width: 260px;
+    horizontal-stretch: 1;
+    height: layout.preferred-height;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.title;
+    accessible-item-count: root.points.length;
+    forward-focus: fs;
+    layout := VerticalLayout {
+        padding: 20px;
+        spacing: 24px;
+        alignment: start;
+        Text { text: root.title; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; accessible-role: none; }
+        Rectangle {
+            height: root.plot-height + 28px * ChanTheme.type-scale;
+            for mark in root.marks: Rectangle {
+                y: root.plot-height * (1 - mark.level);
+                height: 1px;
+                Rectangle { x: root.axis-width; width: parent.width - self.x; background: mark.level == 0 ? ChanTheme.border-strong : ChanTheme.border; }
+                Text { x: 0; width: root.axis-width - 12px; text: mark.label; horizontal-alignment: right; color: ChanTheme.text-muted; font-size: ChanType.small-size; accessible-role: none; }
+            }
+            plot := Rectangle {
+                x: root.axis-width;
+                y: 0;
+                width: parent.width - root.axis-width;
+                height: root.plot-height;
+                if root.line: Path {
+                    // The path goes from the middle of the first column to the middle of the last one.
+                    fit: fill;
+                    viewbox-width: 100;
+                    viewbox-height: 100;
+                    // Two points in the corners: Slint stretches the path to its own bounds, not to the box.
+                    commands: "M0 0 M100 100 " + root.line-path;
+                    stroke: ChanTheme.accent;
+                    stroke-width: 2px;
+                    stroke-line-join: round;
+                    stroke-line-cap: round;
+                    accessible-role: none;
+                }
+                if root.line && root.active >= 0: Rectangle { x: (root.active + 0.5) * root.column; width: 1px; background: ChanTheme.border-strong; }
+                for point[i] in root.points: Rectangle {
+                    x: i * root.column;
+                    width: root.column;
+                    accessible-role: list-item;
+                    accessible-label: point.label + ": " + point.value;
+                    accessible-item-index: i;
+                    if !root.line && point.level > 0: Rectangle {
+                        width: Math.min(24px, parent.width - 2px);
+                        height: Math.max(1px, root.plot-height * point.level);
+                        y: root.plot-height - self.height;
+                        border-top-left-radius: 4px;
+                        border-top-right-radius: 4px;
+                        background: root.active < 0 || root.active == i ? ChanTheme.accent : ChanTheme.accent.mix(ChanTheme.surface, 0.45);
+                        animate background { duration: ChanMotion.duration-press; easing: ChanMotion.easing-soft; }
+                    }
+                    if root.line && root.active == i: Rectangle {
+                        y: root.plot-height * (1 - point.level) - 5px;
+                        width: 10px;
+                        height: 10px;
+                        border-radius: 5px;
+                        border-width: 2px;
+                        border-color: ChanTheme.surface;
+                        background: ChanTheme.accent;
+                    }
+                    if Math.mod(i, root.every) == 0: Text { y: root.plot-height + 8px; text: point.label; color: ChanTheme.text-muted; font-size: ChanType.small-size; accessible-role: none; }
+                    area := TouchArea {
+                        property <bool> over: self.has-hover;
+                        changed over => { if self.over { root.active = i; } else if root.active == i { root.active = -1; } }
+                    }
+                }
+                if root.active >= 0 && root.active < root.points.length: tip := Rectangle {
+                    x: Math.clamp((root.active + 0.5) * root.column - self.width / 2, 0px, Math.max(0px, plot.width - self.width));
+                    y: root.plot-height * (1 - root.points[root.active].level) - self.height - 12px;
+                    width: tip-text.preferred-width;
+                    height: tip-text.preferred-height;
+                    border-radius: ChanRadius.field;
+                    border-width: 1px;
+                    border-color: ChanTheme.border;
+                    background: ChanTheme.surface;
+                    drop-shadow-offset-y: ChanTheme.shadow-popover-y;
+                    drop-shadow-blur: ChanTheme.shadow-popover-blur;
+                    drop-shadow-color: ChanTheme.shadow-popover-color;
+                    tip-text := VerticalLayout {
+                        padding: 6px;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text { text: root.points[root.active].value; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; horizontal-alignment: center; }
+                        Text { text: root.points[root.active].label; color: ChanTheme.text-muted; font-size: ChanType.small-size; horizontal-alignment: center; accessible-role: none; }
+                    }
+                }
+            }
+        }
+    }
+    FocusRing { shown: root.keyboard && fs.has-focus; radius: ChanRadius.card; }
+    fs := FocusScope {
+        focus-on-click: false;
+        focus-changed-event(reason) => {
+            root.keyboard = self.has-focus && reason == FocusReason.tab-navigation;
+            if !self.has-focus { root.active = -1; }
+        }
+        key-pressed(event) => {
+            if event.text == Key.RightArrow && root.active < root.points.length - 1 { root.active += 1; return accept; }
+            if event.text == Key.LeftArrow && root.active > 0 { root.active -= 1; return accept; }
+            if event.text == Key.Home { root.active = 0; return accept; }
+            if event.text == Key.End { root.active = root.points.length - 1; return accept; }
+            if event.text == Key.Escape && root.active >= 0 { root.active = -1; return accept; }
+            reject
+        }
+    }
+}
+
+export struct TimelineEntry {
+    title: string,
+    /** Already formatted, e.g. “2 h ago”. */
+    time: string,
+    description: string,
+    tone: Tone,
+    /** Icon of the event; otherwise the one of its tone. */
+    icon: image,
+}
+
+export component Timeline inherits VerticalLayout {
+    in property <string> label;
+    in property <[TimelineEntry]> entries;
+    alignment: start;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.label;
+    for entry[i] in root.entries: Rectangle {
+        property <bool> last: i == root.entries.length - 1;
+        accessible-role: list-item;
+        accessible-label: entry.title + (entry.time == "" ? "" : ", " + entry.time);
+        accessible-description: entry.description;
+        if !self.last: Rectangle { x: 16px; y: 38px; width: 2px; height: parent.height - 42px; border-radius: 1px; background: ChanTheme.border; }
+        HorizontalLayout {
+            spacing: 16px;
+            padding-bottom: parent.last ? 0px : 24px;
+            VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 17px;
+                    background: ChanTone.background(entry.tone);
+                    Icon { source: entry.icon.width > 0 ? entry.icon : ChanToneIcon.icon(entry.tone); color: ChanTone.foreground(entry.tone); }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: start;
+                padding-top: 6px;
+                spacing: 2px;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Text { horizontal-stretch: 1; text: entry.title; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; wrap: word-wrap; accessible-role: none; }
+                    Text { text: entry.time; color: ChanTheme.text-muted; font-size: ChanType.small-size; vertical-alignment: center; accessible-role: none; }
+                }
+                if entry.description != "": Text { text: entry.description; color: ChanTheme.text-muted; font-size: ChanType.small-size; wrap: word-wrap; accessible-role: none; }
+            }
+        }
+    }
+}
+
+export enum ServiceState { up, degraded, down, unknown }
+
+/** State of a service, with one bar per day. */
+export component ServiceStatus inherits Rectangle {
+    in property <string> name;
+    in property <ServiceState> status;
+    /** Small text under the name: address, response time… */
+    in property <string> detail;
+    /** One state per day, oldest first. */
+    in property <[ServiceState]> history;
+    /** Availability over the history, in percent; negative hides it. */
+    in property <float> uptime: -1;
+    property <string> state-text: root.status == ServiceState.up ? @tr("Online") : root.status == ServiceState.degraded ? @tr("Degraded") : root.status == ServiceState.down ? @tr("Offline") : @tr("Unknown");
+    horizontal-stretch: 1;
+    min-width: 200px;
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    accessible-role: groupbox;
+    accessible-label: root.name + ": " + root.state-text;
+    accessible-description: root.detail;
+    VerticalLayout {
+        padding: 16px;
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 10px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text { text: root.name; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; overflow: elide; accessible-role: none; }
+                if root.detail != "": Text { text: root.detail; color: ChanTheme.text-muted; font-size: ChanType.small-size; overflow: elide; accessible-role: none; }
+            }
+            VerticalLayout {
+                alignment: center;
+                Badge { text: root.state-text; tone: root.status == ServiceState.up ? Tone.success : root.status == ServiceState.degraded ? Tone.warning : root.status == ServiceState.down ? Tone.error : Tone.neutral; }
+            }
+        }
+        if root.history.length > 0: Rectangle {
+            height: 28px;
+            property <length> step: (self.width + 2px) / root.history.length;
+            // Bad days are shorter as well as another colour.
+            for day[i] in root.history: Rectangle {
+                x: i * parent.step;
+                width: Math.max(1px, parent.step - 2px);
+                height: day == ServiceState.degraded ? 18px : day == ServiceState.down ? 10px : 28px;
+                y: 28px - self.height;
+                border-radius: 2px;
+                background: day == ServiceState.up ? ChanTheme.success-text : day == ServiceState.degraded ? ChanTheme.warning-text : day == ServiceState.down ? ChanTheme.error-text : ChanTheme.border-strong;
+            }
+        }
+        if root.history.length > 0: HorizontalLayout {
+            Text { horizontal-stretch: 1; text: @tr("Last {} days", root.history.length); color: ChanTheme.text-muted; font-size: ChanType.small-size; }
+            if root.uptime >= 0: Text { text: @tr("{}% available", root.uptime); color: ChanTheme.text-muted; font-size: ChanType.small-size; }
+        }
+    }
+}
+
+export enum JobState { waiting, running, paused, done, failed }
+
+export struct JobEntry {
+    title: string,
+    /** Size, speed, time left… or the reason of the failure. */
+    detail: string,
+    state: JobState,
+    /** 0 to 100; negative while unknown. */
+    progress: float,
+}
+
+/** Downloads and tasks. The app keeps `jobs` up to date when a button is used. */
+export component JobQueue inherits Rectangle {
+    in property <string> label;
+    in property <[JobEntry]> jobs;
+    in property <bool> can-pause: true;
+    callback pause(index: int);
+    callback resume(index: int);
+    callback retry(index: int);
+    callback remove(index: int);
+    border-radius: ChanRadius.card;
+    border-width: 1px;
+    border-color: ChanTheme.border;
+    background: ChanTheme.surface;
+    clip: true;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.label;
+    VerticalLayout {
+        alignment: start;
+        if root.jobs.length == 0: Text { height: 72px; text: @tr("No tasks"); color: ChanTheme.text-muted; font-size: ChanType.label-size; horizontal-alignment: center; vertical-alignment: center; }
+        for job[i] in root.jobs: Rectangle {
+            property <string> state-text: job.state == JobState.waiting ? @tr("Waiting") : job.state == JobState.running ? @tr("Running") : job.state == JobState.paused ? @tr("Paused") : job.state == JobState.done ? @tr("Done") : @tr("Failed");
+            accessible-role: list-item;
+            accessible-label: job.title + ", " + self.state-text;
+            accessible-description: job.detail;
+            if i > 0: Rectangle { y: 0; height: 1px; background: ChanTheme.border; }
+            HorizontalLayout {
+                padding: 12px;
+                padding-left: 18px;
+                padding-right: 10px;
+                spacing: 12px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 6px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        Text { min-width: 0px; text: job.title; color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; overflow: elide; vertical-alignment: center; accessible-role: none; }
+                        Badge { text: state-text; tone: job.state == JobState.waiting ? Tone.neutral : job.state == JobState.running ? Tone.info : job.state == JobState.paused ? Tone.warning : job.state == JobState.done ? Tone.success : Tone.error; }
+                    }
+                    if job.state == JobState.running || job.state == JobState.paused: ProgressBar { compact: true; label: job.title; value: job.state == JobState.paused ? Math.max(0, job.progress) : job.progress; }
+                    if job.detail != "": Text { text: job.detail; color: job.state == JobState.failed ? ChanTheme.danger-text : ChanTheme.text-muted; font-size: ChanType.small-size; overflow: elide; accessible-role: none; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        if root.can-pause && (job.state == JobState.running || job.state == JobState.waiting): Button { icon: ChanIcons.pause; label: @tr("Pause") + ": " + job.title; variant: ghost; clicked => { root.pause(i); } }
+                        if job.state == JobState.paused: Button { icon: ChanIcons.play; label: @tr("Resume") + ": " + job.title; variant: ghost; clicked => { root.resume(i); } }
+                        if job.state == JobState.failed: Button { icon: ChanIcons.refresh-cw; label: @tr("Retry") + ": " + job.title; variant: ghost; clicked => { root.retry(i); } }
+                        Button { icon: ChanIcons.x; label: @tr("Remove") + ": " + job.title; variant: ghost; clicked => { root.remove(i); } }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export enum ConnectionStatus { online, offline, reconnecting }
+
+/** Lost connection, then “Back online” for three seconds. Takes no room while everything works. */
+export component ConnectionBanner inherits Rectangle {
+    in property <ConnectionStatus> status;
+    /** What offline means here, e.g. “Changes are kept on this device.” */
+    in property <string> description;
+    in property <bool> can-retry: true;
+    callback retry();
+    property <bool> online: root.status == ConnectionStatus.online;
+    property <bool> back;
+    property <string> message: root.status == ConnectionStatus.offline ? @tr("You are offline") : root.status == ConnectionStatus.reconnecting ? @tr("Reconnecting…") : root.back ? @tr("Back online") : "";
+    property <color> fg: root.online ? ChanTheme.success-text : ChanTheme.warning-text;
+    changed online => { root.back = self.online; }
+    Timer { interval: 3s; running: root.back; triggered => { root.back = false; } }
+    height: root.message == "" ? 0px : ChanSize.control-m + 8px;
+    clip: true;
+    background: root.online ? ChanTheme.success-background : ChanTheme.warning-background;
+    accessible-role: groupbox;
+    accessible-label: root.message;
+    accessible-description: root.description;
+    accessible-live-region: polite;
+    if root.message != "": HorizontalLayout {
+        alignment: center;
+        spacing: 12px;
+        VerticalLayout {
+            alignment: center;
+            if root.status == ConnectionStatus.reconnecting: Spinner { color: root.fg; }
+            if root.status != ConnectionStatus.reconnecting: Icon { source: root.online ? ChanIcons.circle-check : ChanIcons.wifi-off; color: root.fg; }
+        }
+        Text { text: root.message; color: root.fg; font-size: ChanType.label-size; font-weight: ChanType.title3-weight; vertical-alignment: center; accessible-role: none; }
+        if !root.online && root.description != "": Text { text: root.description; color: root.fg; font-size: ChanType.label-size; vertical-alignment: center; accessible-role: none; }
+        if root.can-retry && root.status == ConnectionStatus.offline: VerticalLayout { alignment: center; Button { text: @tr("Retry"); size: s; variant: secondary; clicked => { root.retry(); } } }
+    }
+}
+
+export struct NotificationEntry {
+    title: string,
+    description: string,
+    /** Already formatted. */
+    time: string,
+    tone: Tone,
+    unread: bool,
+}
+
+/** Bell with the past toasts. The app adds an entry with each toast, and marks them as read on `seen`. */
+export component NotificationCenter {
+    in property <[NotificationEntry]> notifications;
+    in property <int> unread;
+    in property <bool> align-end: true;
+    /** The list was closed after being read. */
+    callback seen();
+    callback cleared();
+    width: ChanSize.control-m;
+    height: ChanSize.control-m;
+    horizontal-stretch: 0;
+    forward-focus: popover;
+    popover := Popover {
+        label: root.unread > 0 ? @tr("Notifications, {} unread", root.unread) : @tr("Notifications");
+        icon: ChanIcons.bell;
+        align-end: root.align-end;
+        panel-width: 360px;
+        closed => { root.seen(); }
+        HorizontalLayout {
+            height: ChanSize.control-s;
+            Text { horizontal-stretch: 1; text: @tr("Notifications"); color: ChanTheme.text; font-size: ChanType.body-bold-size; font-weight: ChanType.body-bold-weight; vertical-alignment: center; }
+            if root.notifications.length > 0: Button { text: @tr("Clear all"); size: s; variant: ghost; clicked => { root.cleared(); } }
+        }
+        if root.notifications.length == 0: Text { text: @tr("No notifications"); color: ChanTheme.text-muted; font-size: ChanType.small-size; }
+        if root.notifications.length > 0: Flickable {
+            height: Math.min(340px, list.preferred-height);
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                alignment: start;
+                for entry[i] in root.notifications: Rectangle {
+                    accessible-role: list-item;
+                    accessible-label: entry.title;
+                    accessible-description: entry.description;
+                    if i > 0: Rectangle { y: 0; height: 1px; background: ChanTheme.border; }
+                    HorizontalLayout {
+                        padding-top: 10px;
+                        padding-bottom: 10px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: start; Icon { source: ChanToneIcon.icon(entry.tone); color: ChanTone.foreground(entry.tone); } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: start;
+                            Text { text: entry.title; color: ChanTheme.text; font-size: ChanType.label-size; font-weight: entry.unread ? ChanType.title3-weight : ChanType.body-weight; wrap: word-wrap; accessible-role: none; }
+                            if entry.description != "": Text { text: entry.description; color: ChanTheme.text-muted; font-size: ChanType.small-size; wrap: word-wrap; accessible-role: none; }
+                        }
+                        Text { text: entry.time; color: ChanTheme.text-muted; font-size: ChanType.small-size; accessible-role: none; }
+                    }
+                }
+            }
+        }
+    }
+    if root.unread > 0: Counter { x: root.width - self.width + 4px; y: -2px; count: root.unread; accessible-role: none; }
+}

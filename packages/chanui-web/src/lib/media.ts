@@ -42,3 +42,14 @@ export function visibleRows(scrollTop: number, viewport: number, rowSize: number
   const first = Math.max(0, Math.min(rows - 1, Math.floor(scrollTop / rowSize)) - overscan);
   return [first, Math.min(rows, Math.ceil((scrollTop + viewport) / rowSize) + overscan)];
 }
+
+/** Loudest point of each of the `count` slices of a sound, from 0 to 1: the bars of a `Waveform`. */
+export function peaksFrom(samples: ArrayLike<number>, count = 60): number[] {
+  const peaks = Array.from({ length: count }, (_, i) => {
+    let top = 0;
+    for (let k = Math.floor((i * samples.length) / count); k < Math.floor(((i + 1) * samples.length) / count); k++) top = Math.max(top, Math.abs(samples[k]));
+    return top;
+  });
+  const loudest = Math.max(0, ...peaks);
+  return loudest ? peaks.map((p) => p / loudest) : peaks;
+}

@@ -1,6 +1,7 @@
 import { ChanTheme, ChanSize, ChanMotion, ChanType, ChanRadius } from "tokens.slint";
-import { FocusRing, Tone } from "common.slint";
-import { Badge } from "feedback.slint";
+import { ChanIcons } from "icons.slint";
+import { FocusRing, Icon, Tone, Pressable } from "common.slint";
+import { Badge, IconButton } from "feedback.slint";
 
 /** Surface commune des cartes. */
 component CardSurface {
@@ -221,13 +222,54 @@ export struct TableColumn {
     muted: bool,
     /** Largeur relative. */
     stretch: float,
+    /** The header sorts: the app reorders `rows` in `sorted`. */
+    sortable: bool,
 }
 
-/** Tableau simple : la première colonne est l'en-tête de ligne. */
+/** Checkbox without its own state: the table shows what the app decided. */
+component TableCheck inherits Pressable {
+    in property <string> label;
+    in property <bool> checked;
+    /** Some rows only. */
+    in property <bool> partial;
+    width: ChanSize.touch-min;
+    height: ChanSize.touch-min;
+    ring: false;
+    accessible-role: checkbox;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.activated(); }
+    Rectangle {
+        width: 20px;
+        height: 20px;
+        border-radius: 5px;
+        border-width: root.checked || root.partial ? 0 : 1.5px;
+        border-color: ChanTheme.border-strong;
+        background: root.checked || root.partial ? ChanTheme.accent : ChanTheme.input;
+        if root.checked || root.partial: Icon { source: root.checked ? ChanIcons.check : ChanIcons.minus; size: 14px; color: ChanTheme.on-accent; }
+        FocusRing { shown: root.keyboard-focus && root.focused; radius: 5px; }
+    }
+}
+
+/**
+ * Table; the first column names the row. Sorting and checked rows belong to the app: it reorders `rows` in `sorted`,
+ * and updates `checked` and `checked-count` in `row-checked` and `all-checked`. Children: buttons that act on the checked rows.
+ */
 export component Table inherits Rectangle {
     in property <string> caption;
     in property <[TableColumn]> columns;
     in property <[[TableCell]]> rows;
+    /** Sorted column, or -1. */
+    in-out property <int> sort-column: -1;
+    in-out property <bool> sort-descending;
+    callback sorted(column: int, descending: bool);
+    in property <bool> selectable;
+    in property <[bool]> checked;
+    in property <int> checked-count;
+    callback row-checked(row: int, on: bool);
+    callback all-checked(on: bool);
+    property <bool> acting: root.selectable && root.checked-count > 0;
     border-radius: ChanRadius.card;
     border-width: 1px;
     border-color: ChanTheme.border;
@@ -236,40 +278,100 @@ export component Table inherits Rectangle {
     accessible-role: table;
     accessible-label: root.caption;
     VerticalLayout {
+        Rectangle {
+            height: root.acting ? ChanSize.control-s + 16px : 0px;
+            visible: root.acting;
+            background: ChanTheme.accent-soft;
+            HorizontalLayout {
+                padding: 8px;
+                padding-left: 10px;
+                padding-right: 12px;
+                spacing: 8px;
+                IconButton { size: ChanSize.control-s; icon: ChanIcons.x; label: @tr("Clear selection"); enabled: root.acting; clicked => { root.all-checked(false); } }
+                Text { horizontal-stretch: 1; text: @tr("{} selected", root.checked-count); color: ChanTheme.accent-text; font-size: ChanType.label-size; font-weight: ChanType.label-weight; vertical-alignment: center; }
+                @children
+            }
+        }
         HorizontalLayout {
-            padding-left: 18px;
+            padding-left: root.selectable ? 6px : 18px;
             padding-right: 18px;
-            height: 44px;
-            for col in root.columns: Text {
+            height: ChanSize.touch-min;
+            if root.selectable: TableCheck {
+                label: @tr("Select all");
+                checked: root.rows.length > 0 && root.checked-count == root.rows.length;
+                partial: root.checked-count > 0 && !self.checked;
+                activated => { root.all-checked(!self.checked); }
+            }
+            if root.selectable: Rectangle { width: 6px; }
+            for col[c] in root.columns: Rectangle {
+                property <bool> on: root.sort-column == c;
                 horizontal-stretch: col.stretch;
                 min-width: 0;
                 preferred-width: 0;
-                text: col.label;
-                color: ChanTheme.text-muted;
-                font-size: ChanType.small-size;
-                font-weight: ChanType.title3-weight;
-                vertical-alignment: center;
+                accessible-role: none;
+                head := Pressable {
+                    x: 0;
+                    width: Math.min(parent.width, head-text.preferred-width);
+                    enabled: col.sortable;
+                    visible: col.sortable;
+                    radius: ChanRadius.field;
+                    ring: false;
+                    accessible-role: button;
+                    accessible-label: col.label;
+                    accessible-value: !parent.on ? "" : root.sort-descending ? @tr("descending") : @tr("ascending");
+                    accessible-action-default => { self.activated(); }
+                    activated => {
+                        root.sort-descending = root.sort-column == c && !root.sort-descending;
+                        root.sort-column = c;
+                        root.sorted(c, root.sort-descending);
+                    }
+                    FocusRing { y: 8px; height: parent.height - 16px; shown: head.keyboard-focus && head.focused; radius: 4px; }
+                    head-text := HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: col.label; color: on || head.hovered ? ChanTheme.text : ChanTheme.text-muted; font-size: ChanType.small-size; font-weight: ChanType.title3-weight; vertical-alignment: center; overflow: elide; accessible-role: none; }
+                        VerticalLayout { alignment: center; Icon { source: !on ? ChanIcons.chevrons-up-down : root.sort-descending ? ChanIcons.arrow-down : ChanIcons.arrow-up; size: 14px; color: on ? ChanTheme.text : ChanTheme.text-muted; } }
+                    }
+                }
+                if !col.sortable: Text {
+                    x: 0;
+                    width: 100%;
+                    height: 100%;
+                    text: col.label;
+                    color: ChanTheme.text-muted;
+                    font-size: ChanType.small-size;
+                    font-weight: ChanType.title3-weight;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
             }
         }
-        for row[r] in root.rows: VerticalLayout {
-            Rectangle { height: 1px; background: ChanTheme.border; }
-            HorizontalLayout {
-                padding-left: 18px;
-                padding-right: 18px;
-                height: 52px;
-                for cell[c] in row: HorizontalLayout {
-                    horizontal-stretch: root.columns[c].stretch;
-                    min-width: 0;
-                    preferred-width: 0;
-                    alignment: start;
-                    if cell.badge: VerticalLayout { alignment: center; Badge { text: cell.text; tone: cell.tone; } }
-                    if !cell.badge: Text {
-                        text: cell.text;
-                        color: root.columns[c].muted ? ChanTheme.text-muted : ChanTheme.text;
-                        font-size: c == 0 ? ChanType.body-bold-size : ChanType.label-size;
-                        font-weight: c == 0 ? ChanType.body-bold-weight : ChanType.body-weight;
-                        vertical-alignment: center;
-                        overflow: elide;
+        for row[r] in root.rows: Rectangle {
+            background: root.selectable && root.checked[r] ? ChanTheme.sunken : transparent;
+            VerticalLayout {
+                Rectangle { height: 1px; background: ChanTheme.border; }
+                HorizontalLayout {
+                    padding-left: root.selectable ? 6px : 18px;
+                    padding-right: 18px;
+                    height: 52px * ChanTheme.type-scale;
+                    if root.selectable: VerticalLayout {
+                        alignment: center;
+                        TableCheck { label: @tr("Select {}", row[0].text); checked: root.checked[r]; activated => { root.row-checked(r, !root.checked[r]); } }
+                    }
+                    if root.selectable: Rectangle { width: 6px; }
+                    for cell[c] in row: HorizontalLayout {
+                        horizontal-stretch: root.columns[c].stretch;
+                        min-width: 0;
+                        preferred-width: 0;
+                        alignment: start;
+                        if cell.badge: VerticalLayout { alignment: center; Badge { text: cell.text; tone: cell.tone; } }
+                        if !cell.badge: Text {
+                            text: cell.text;
+                            color: root.columns[c].muted ? ChanTheme.text-muted : ChanTheme.text;
+                            font-size: c == 0 ? ChanType.body-bold-size : ChanType.label-size;
+                            font-weight: c == 0 ? ChanType.body-bold-weight : ChanType.body-weight;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
                     }
                 }
             }

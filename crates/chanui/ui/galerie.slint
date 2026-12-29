@@ -4,7 +4,7 @@ import { ScrollView } from "std-widgets.slint";
 import {
     ChanTheme, ChanType, ChanIcons, Button, TextField, TextArea, Select, Checkbox, Radio, Switch,
     Tone, ToastData, ToastStack, Alert, Badge, Counter, ProgressBar, Skeleton, Tooltip, EmptyState,
-    NavItem, MenuEntry, CommandEntry, TopBar, Sidebar, Tabs, Segmented, Breadcrumb, Pagination, Menu, Modal, CommandPalette,
+    NavItem, MenuEntry, CommandEntry, TopBar, SidebarSide, Sidebar, Tabs, Segmented, Breadcrumb, Pagination, Menu, Modal, CommandPalette,
     Card, CardButton, Avatar, AvatarGroup, ListFrame, ListRow, ListText, TableCell, TableColumn, Table,
     Accordion, ChatBubble, UploadData, DropZone, AudioPlayer,
     StatusKind, StatusPage, WelcomeScreen, ContextMenu, BottomTabEntry, BottomTabs, BottomSheet, TourStepEntry, Tour, QrPairing,
@@ -13,9 +13,15 @@ import {
     MediaRatio, MediaItem, MediaCard, MediaGrid, VirtualRow, VirtualList, ChipEntry, FilterChips, ComboOption, Combobox,
     AppShell, Form, ConfirmDialog, SettingGroup, SettingRow, RemoteScope,
     RepeatMode, QueueEntry, NowPlayingBar, LyricEntry, Lyrics, LightboxImage, Lightbox,
+    ChanDensity, ChanSearch, Popover, Drawer, ShortcutsDialog, PasswordField, CopyField, NumberField, KeyboardLayout, ChanKeyboard, OnScreenKeyboard, Kbd, Rating, CodeKind, CodeSpan, CodeBlock,
+    ChartPoint, Chart, Timeline, ServiceState, ServiceStatus, JobState, JobEntry, JobQueue, ConnectionStatus, ConnectionBanner,
+    NotificationEntry, NotificationCenter, Carousel, ChapterEntry, VideoPlayer, ProfilePicker, SettingsPage, LibraryView, DetailPage,
+    TrackEntry, TrackList, Waveform, HeroEntry, HeroBanner, RequestState, RequestStatus,
+    MessageComposer, SplitPane, SplitButton, SelectionBar, AlphabetRail, MarqueeText, HeatEntry, HeatMonth, Heatmap, PinInput, InlineEdit,
+    CalendarEntry, CalendarDay, MonthCalendar, RuleField, RuleBuilder,
 } from "index.slint";
 
-export { ChanTheme, ToastData, CommandEntry, Tone, UploadData, LogLevel, LogEntry, TreeRow, DiffKind, DiffRow, MediaItem, VirtualRow, ChipEntry, ComboOption, QueueEntry, LyricEntry, LightboxImage }
+export { ChanTheme, ToastData, CommandEntry, Tone, UploadData, LogLevel, LogEntry, TreeRow, DiffKind, DiffRow, MediaItem, VirtualRow, ChipEntry, ComboOption, QueueEntry, LyricEntry, LightboxImage, ChanDensity, ChanSearch, ChanKeyboard, TableCell, CodeKind, CodeSpan, ChartPoint, JobState, JobEntry, NotificationEntry, TrackEntry, HeroEntry, HeatEntry, HeatMonth, CalendarEntry, CalendarDay, ChanDate, RuleField }
 
 component Section inherits VerticalLayout {
     in property <string> title;
@@ -52,6 +58,40 @@ component Line inherits HorizontalLayout {
 }
 
 export component Galerie inherits Window {
+    in property <[TrackEntry]> tracks;
+    callback track-favourite(index: int);
+    property <int> list-track: 1;
+    property <bool> list-playing: true;
+    in property <[float]> wave-peaks;
+    out property <duration> wave-position: 14s;
+    in property <[HeroEntry]> hero-slides;
+    in-out property <int> hero-index;
+    property <int> request-state: 2;
+    in property <[string]> draft-files;
+    callback draft-attach();
+    callback draft-file-removed(index: int);
+    in property <[string]> messages;
+    callback message-sent(text: string);
+    in property <[VirtualRow]> rail-artists;
+    in property <[bool]> artist-letters;
+    pure callback artist-at(letter: int) -> int;
+    property <int> artist-letter;
+    property <int> picked-count: (pick-a.checked ? 1 : 0) + (pick-b.checked ? 1 : 0) + (pick-c.checked ? 1 : 0);
+    function pick-all(on: bool) { pick-a.checked = on; pick-b.checked = on; pick-c.checked = on; }
+    in property <[CalendarDay]> releases;
+    out property <ChanDate> release-day: { year: 2026, month: 12, day: 18 };
+    callback releases-month(year: int, month: int);
+    in property <[string]> rule-events;
+    in property <[string]> rule-fields;
+    in property <[string]> rule-actions;
+    in-out property <[RuleField]> rule-params;
+    out property <int> rule-field: -1;
+    callback rule-source(index: int);
+    callback rule-event(index: int);
+    callback rule-target(index: int);
+    callback rule-action(target: int, action: int);
+    in property <[HeatEntry]> heat-days;
+    in property <[HeatMonth]> heat-months;
     title: "Galerie ChanUI";
     default-font-family: "Nunito";
     preferred-width: 1100px;
@@ -137,6 +177,59 @@ export component Galerie inherits Window {
         running: root.media-playing;
         triggered => { root.media-position = root.media-position >= 60s ? 0s : root.media-position + 1s; }
     }
+    /** Height of the whole page, for the captures. */
+    out property <length> page-height: scroller.content-height;
+    // Table, code, tasks, video, screens.
+    in property <[[TableCell]]> server-rows;
+    in property <[bool]> server-checked;
+    in property <int> server-checked-count;
+    callback servers-sorted(column: int, descending: bool);
+    callback server-check(row: int, on: bool);
+    callback servers-check-all(on: bool);
+    callback servers-delete();
+    callback toast-action(id: int);
+    in property <string> sample-code;
+    in property <[[CodeSpan]]> code-lines;
+    in property <[ChartPoint]> chart-points;
+    in property <[ChartPoint]> chart-marks;
+    in property <string> chart-path;
+    property <int> chart-kind;
+    in property <[JobEntry]> jobs;
+    callback job-changed(index: int, state: JobState);
+    callback job-removed(index: int);
+    property <bool> video-playing;
+    property <duration> video-position;
+    property <bool> video-muted;
+    property <float> video-volume: 0.8;
+    property <int> video-subtitle: -1;
+    property <int> video-audio;
+    property <[ChapterEntry]> chapters: [{ title: "Départ", start: 0s }, { title: "Pleine mer", start: 5s }, { title: "Port", start: 9s }];
+    Timer {
+        interval: 100ms;
+        running: root.video-playing;
+        triggered => {
+            root.video-position += self.interval;
+            if root.video-position >= 12s { root.video-position = 12s; root.video-playing = false; }
+        }
+    }
+    property <int> screen;
+    property <string> keyboard-result;
+    property <string> profile: "aucun";
+    in property <[MediaItem]> found;
+    in property <[VirtualRow]> found-rows;
+    in property <[ChipEntry]> found-filters;
+    callback library-changed(query: string, sort: int);
+    callback library-filter(index: int);
+    property <string> library-query;
+    property <int> library-sort;
+    property <int> density;
+    changed density => { ChanTheme.density = self.density == 0 ? ChanDensity.compact : self.density == 2 ? ChanDensity.tv : ChanDensity.normal; }
+    init => { self.density = 1; }
+    property <int> connection;
+    in property <[NotificationEntry]> notifications;
+    in property <int> unread;
+    callback notifications-seen();
+    callback notifications-cleared();
     callback browse-files();
     callback remove-upload(id: int);
     // Lecture simulée : l'app réelle branche ici sa bibliothèque audio.
@@ -750,12 +843,20 @@ export component Galerie inherits Window {
                     title: "Structure";
                     note: "La coque passe aux onglets du bas quand elle est étroite.";
                     Caption { text: "Coque d’application"; }
-                    Line { Switch { text: "Largeur de téléphone"; checked <=> root.shell-phone; } }
+                    Line {
+                        Switch { text: "Largeur de téléphone"; checked <=> root.shell-phone; }
+                        shell-side := Segmented { label: "Place de la navigation"; options: ["À gauche", "À droite", "En haut"]; }
+                        shell-compact := Switch { text: "Noms sous les icônes"; }
+                        shell-floating := Switch { text: "Flottante"; }
+                    }
                     HorizontalLayout {
                         alignment: start;
                         AppShell {
                             width: root.shell-phone ? 390px : 1000px;
-                            height: 440px;
+                            height: 520px;
+                            side: [SidebarSide.left, SidebarSide.right, SidebarSide.top][shell-side.current-index];
+                            compact: shell-compact.checked;
+                            floating: shell-floating.checked;
                             brand: "Drome";
                             initial: "D";
                             current-index <=> root.shell-page;
@@ -822,6 +923,369 @@ export component Galerie inherits Window {
                         Button { text: "Voir les images"; variant: secondary; icon: ChanIcons.image; clicked => { box.open(1); } }
                     }
                 }
+
+                Section {
+                    title: "Tableaux et panneaux";
+                    note: "Trie par un en-tête, coche des lignes pour agir dessus. Le tiroir montre un détail sans quitter la liste.";
+                    Caption { text: "Tableau complet"; }
+                    Table {
+                        caption: "Services en marche";
+                        selectable: true;
+                        columns: [
+                            { label: "Service", stretch: 2, sortable: true },
+                            { label: "État", stretch: 1, sortable: true },
+                            { label: "Mémoire (Mo)", stretch: 1, sortable: true },
+                            { label: "Vu", stretch: 1, muted: true },
+                        ];
+                        rows: root.server-rows;
+                        checked: root.server-checked;
+                        checked-count: root.server-checked-count;
+                        sorted(c, d) => { root.servers-sorted(c, d); }
+                        row-checked(r, on) => { root.server-check(r, on); }
+                        all-checked(on) => { root.servers-check-all(on); }
+                        Button { text: "Supprimer la sélection"; size: s; variant: danger; icon: ChanIcons.trash-2; clicked => { root.servers-delete(); } }
+                    }
+                    Caption { text: "Bulle et tiroir"; }
+                    Line {
+                        filters := Popover {
+                            label: "Filtres rapides";
+                            HorizontalLayout { alignment: start; Checkbox { text: "Seulement les échecs"; } }
+                            TextField { label: "Le nom contient"; }
+                            HorizontalLayout { alignment: start; Button { text: "Appliquer"; size: s; clicked => { filters.close(); } } }
+                        }
+                        Button { text: "Ouvrir le tiroir"; variant: secondary; clicked => { drawer.open(); } }
+                    }
+                }
+
+                Section {
+                    title: "Petits composants";
+                    Caption { text: "Champs"; }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        PasswordField { label: "Mot de passe du compte"; text: "pas un vrai"; }
+                        NumberField { label: "Répliques"; value: 2; minimum: 0; maximum: 8; help: "Entre 0 et 8."; }
+                        NumberField { label: "Vitesse"; value: 1.5; minimum: 0.5; maximum: 3; step: 0.25; }
+                        CopyField { label: "Lien d’invitation"; text: "https://chan.exemple/invite/7f3a21c"; }
+                    }
+                    Caption { text: "Clavier à l’écran"; }
+                    Line {
+                        TextField { label: "Film à trouver"; text <=> screen-keyboard.text; }
+                        PasswordField { label: "Code PIN du profil"; text <=> pin-keyboard.text; }
+                    }
+                    screen-keyboard := OnScreenKeyboard { submit-label: "Chercher"; submitted(text) => { root.keyboard-result = text; } }
+                    pin-keyboard := OnScreenKeyboard { layout: digits; max-length: 4; label: "Pavé du code PIN"; }
+                    Caption { text: "Texte validé : " + root.keyboard-result; }
+                    Caption { text: "Note et touches"; }
+                    Line {
+                        Rating { label: "Ta note"; value: 4; }
+                        Rating { label: "Note moyenne"; value: 3; read-only: true; }
+                        Kbd { keys: ["Ctrl", "K"]; }
+                    }
+                    Caption { text: "Code"; }
+                    CodeBlock { title: "main.rs"; code: root.sample-code; lines: root.code-lines; line-numbers: true; }
+                }
+
+                Section {
+                    title: "Serveurs et tâches";
+                    Caption { text: "Graphique"; }
+                    Line { Segmented { label: "Type de graphique"; options: ["Barres", "Courbe"]; current-index <=> root.chart-kind; } }
+                    Chart { title: "Heures d’écoute par mois"; points: root.chart-points; marks: root.chart-marks; line-path: root.chart-kind == 1 ? root.chart-path : ""; }
+                    Caption { text: "Historique"; }
+                    Timeline {
+                        label: "Derniers déploiements";
+                        entries: [
+                            { title: "Panel de comptes 1.4.2", time: "il y a 2 h", description: "En ligne après 48 s.", tone: Tone.success },
+                            { title: "Journal de vie 0.8.1", time: "il y a 3 j", description: "La base a refusé la connexion. La version 0.8.0 est revenue.", tone: Tone.error },
+                            { title: "Nouveau compte : Mira", time: "il y a 5 j", icon: ChanIcons.user },
+                        ];
+                    }
+                    Caption { text: "État des services"; }
+                    HorizontalLayout {
+                        spacing: 16px;
+                        ServiceStatus { name: "Bibliothèque musicale"; status: ServiceState.up; detail: "182 ms"; uptime: 99.8; history: [ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.degraded, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up]; }
+                        ServiceStatus { name: "Télé en direct"; status: ServiceState.down; detail: "Pas de réponse depuis 4 min"; uptime: 96.4; history: [ServiceState.unknown, ServiceState.unknown, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.down, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.up, ServiceState.degraded, ServiceState.down]; }
+                    }
+                    Caption { text: "File de tâches"; }
+                    JobQueue {
+                        label: "Téléchargements";
+                        jobs: root.jobs;
+                        pause(i) => { root.job-changed(i, JobState.paused); }
+                        resume(i) => { root.job-changed(i, JobState.running); }
+                        retry(i) => { root.job-changed(i, JobState.waiting); }
+                        remove(i) => { root.job-removed(i); }
+                    }
+                }
+
+                Section {
+                    title: "Vidéo et rangées";
+                    note: "Lecture simulée : l’app décode la vidéo et donne chaque image au lecteur.";
+                    Carousel { title: "Ajouts récents"; items: root.found; clicked(i) => { root.last-action = "Ajout " + (i + 1); } }
+                    HorizontalLayout {
+                        alignment: start;
+                        VideoPlayer {
+                            width: 900px;
+                            height: 506px;
+                            title: "Le ferry de nuit";
+                            frame: root.albums[0].cover;
+                            playing: root.video-playing;
+                            position: root.video-position;
+                            length: 12s;
+                            muted: root.video-muted;
+                            volume: root.video-volume;
+                            chapters: root.chapters;
+                            chapter: root.chapters[root.video-position >= 9s ? 2 : root.video-position >= 5s ? 1 : 0].title;
+                            subtitles: ["Français", "English"];
+                            subtitle: root.video-subtitle;
+                            subtitle-text: root.video-subtitle == 0 ? "Le ferry part la nuit." : root.video-subtitle == 1 ? "The ferry leaves at night." : "";
+                            audio-tracks: ["Version originale", "Commentaire"];
+                            audio: root.video-audio;
+                            toggle-play => { root.video-playing = !root.video-playing; }
+                            seek(p) => { root.video-position = p; }
+                            toggle-mute => { root.video-muted = !root.video-muted; }
+                            volume-changed(v) => { root.video-volume = v; root.video-muted = false; }
+                            subtitle-changed(i) => { root.video-subtitle = i; }
+                            audio-changed(i) => { root.video-audio = i; }
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Écrans complets";
+                    note: "Des écrans prêts à remplir.";
+                    Segmented { label: "Écran affiché"; options: ["Profils", "Connexion", "Réglages", "Collection", "Fiche"]; current-index <=> root.screen; }
+                    Rectangle {
+                        border-radius: 24px;
+                        border-width: 1px;
+                        border-color: ChanTheme.border;
+                        clip: true;
+                        VerticalLayout {
+                            padding: root.screen == 2 || root.screen == 3 ? 24px : 1px;
+                            if root.screen == 0: ProfilePicker {
+                                title: "Qui écoute ?";
+                                can-add: true;
+                                profiles: [{ name: "Nathan", initial: "N" }, { name: "Mira", image: root.albums[1].cover }, { name: "Owen", initial: "O", locked: true }];
+                                selected(i) => { root.profile = ["Nathan", "Mira", "Owen"][i]; }
+                                added => { root.profile = "nouveau"; }
+                            }
+                            if root.screen == 0: Text { height: 40px; text: "Profil choisi : " + root.profile; horizontal-alignment: center; color: ChanTheme.text-muted; }
+                            if root.screen == 1: WelcomeScreen {
+                                app: "Drome";
+                                initial: "D";
+                                title: "Connexion";
+                                TextField { label: "Identifiant"; }
+                                PasswordField { label: "Mot de passe"; }
+                                Button { text: "Se connecter"; }
+                            }
+                            if root.screen == 2: settings := SettingsPage {
+                                sections: [{ label: "Apparence", icon: ChanIcons.palette }, { label: "Alertes", icon: ChanIcons.bell }, { label: "Lecture", icon: ChanIcons.play }];
+                                if settings.current-index == 0 || settings.searching: SettingGroup {
+                                    title: "Affichage";
+                                    SettingRow { label: "Jaquettes animées"; Switch { label: "Jaquettes animées"; checked: true; } }
+                                    SettingRow { label: "Accent de l’album"; divider: false; Switch { label: "Accent de l’album"; } }
+                                }
+                                if settings.current-index == 1 || settings.searching: SettingGroup {
+                                    title: "E-mail";
+                                    SettingRow { label: "Résumé de la semaine"; description: "Chaque lundi matin."; divider: false; Switch { label: "Résumé de la semaine"; } }
+                                }
+                                if settings.current-index == 2 || settings.searching: SettingGroup {
+                                    title: "Son";
+                                    SettingRow { label: "Même volume partout"; description: "Égalise les titres."; divider: false; Switch { label: "Même volume partout"; } }
+                                }
+                            }
+                            if root.screen == 3: LibraryView {
+                                label: "Collection";
+                                query <=> root.library-query;
+                                sorts: ["Titre", "Artiste"];
+                                sort-index <=> root.library-sort;
+                                filters: root.found-filters;
+                                items: root.found;
+                                rows: root.found-rows;
+                                search(q) => { root.library-changed(q, root.library-sort); }
+                                sorted(i) => { root.library-changed(root.library-query, i); }
+                                filter-toggled(i) => { root.library-filter(i); root.library-changed(root.library-query, root.library-sort); }
+                            }
+                            if root.screen == 4: DetailPage {
+                                title: "Le long chemin";
+                                subtitle: "Mira Sol";
+                                backdrop: root.albums[2].cover;
+                                cover: root.albums[1].cover;
+                                ratio: MediaRatio.poster;
+                                facts: "2024 · 1 h 52 · Documentaire";
+                                badge: "Disponible";
+                                tone: Tone.success;
+                                description: "Trois grimpeurs, un hiver, et une montagne que personne n’avait tentée par le nord.";
+                                action-text: "Regarder";
+                                action-icon: ChanIcons.clapperboard;
+                                second-text: "Mettre en favori";
+                                second-icon: ChanIcons.heart;
+                                Carousel { title: "Dans le même genre"; items: root.found; item-width: 140px; }
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Comportements communs";
+                    Caption { text: "Densité"; }
+                    Line { Segmented { label: "Densité"; options: ["Compacte", "Normale", "Télé"]; current-index <=> root.density; } }
+                    Caption { text: "Connexion au serveur"; }
+                    Line { Segmented { label: "Réseau"; option-width: 120px; options: ["Connecté", "Coupé", "Reconnexion"]; current-index <=> root.connection; } }
+                    Rectangle {
+                        border-radius: 20px;
+                        border-width: 1px;
+                        border-color: ChanTheme.border;
+                        clip: true;
+                        VerticalLayout {
+                            ConnectionBanner { status: root.connection == 0 ? ConnectionStatus.online : root.connection == 1 ? ConnectionStatus.offline : ConnectionStatus.reconnecting; description: "Tes changements restent sur cet appareil."; retry => { root.connection = 2; } }
+                            Text { height: 56px; text: "Contenu de la page"; font-size: ChanType.body-size; horizontal-alignment: center; vertical-alignment: center; color: ChanTheme.text-muted; }
+                        }
+                    }
+                    Caption { text: "Annuler, notifications, raccourcis"; }
+                    Line {
+                        Button { text: "Effacer une liste"; variant: secondary; clicked => { root.show-toast(5); } }
+                        Button { text: "Voir les raccourcis"; variant: secondary; clicked => { shortcuts-help.open(); } }
+                        NotificationCenter { align-end: false; notifications: root.notifications; unread: root.unread; seen => { root.notifications-seen(); } cleared => { root.notifications-cleared(); } }
+                    }
+                }
+
+                Section {
+                    title: "Musique et demandes";
+                    Caption { text: "Bannière"; }
+                    HeroBanner {
+                        label: "À la une";
+                        slides: root.hero-slides;
+                        current-index <=> root.hero-index;
+                        action-text: "Regarder";
+                        action-icon: ChanIcons.play;
+                        second-text: "Ma liste";
+                        second-icon: ChanIcons.plus;
+                        action(i) => { root.last-action = "À la une " + (i + 1); }
+                    }
+                    Caption { text: "Liste de morceaux"; }
+                    TrackList {
+                        label: "Morceaux de l’album";
+                        tracks: root.tracks;
+                        current-index: root.list-track;
+                        playing: root.list-playing;
+                        actions: [{ label: "Lire ensuite", icon: ChanIcons.list-music }];
+                        play(i) => { root.list-playing = i == root.list-track ? !root.list-playing : true; root.list-track = i; }
+                        favourite(i) => { root.track-favourite(i); }
+                    }
+                    Caption { text: "Forme d’onde"; }
+                    Waveform { label: "Position du message vocal"; peaks: root.wave-peaks; position: root.wave-position; length: 42s; seek(p) => { root.wave-position = p; } }
+                    Caption { text: "État d’une demande"; }
+                    Segmented { label: "État affiché"; option-width: 130px; options: ["Demandé", "Approuvé", "Téléchargement", "Disponible", "Refusé", "Échec"]; current-index <=> root.request-state; }
+                    RequestStatus {
+                        label: "Demande du ferry de nuit";
+                        state: [RequestState.requested, RequestState.approved, RequestState.downloading, RequestState.available, RequestState.declined, RequestState.failed][root.request-state];
+                        progress: 62;
+                        detail: ["Demandé par Mira, il y a 2 h", "Approuvé par Sam", "Encore 4 min", "Dans la bibliothèque depuis ce matin", "Déjà sur un autre service", "Aucune source trouvée"][root.request-state];
+                    }
+                }
+
+                Section {
+                    title: "Messages, panneaux et longues listes";
+                    Caption { text: "Champ de message"; }
+                    for message[i] in root.messages: ChatBubble { author: i == 0 ? "Mira" : "Toi"; initial: i == 0 ? "M" : "T"; mine: i > 0; text: message; time: "10:42"; }
+                    MessageComposer {
+                        label: "Message à Mira";
+                        attachments: true;
+                        files: root.draft-files;
+                        typing: ["Mira"];
+                        attach => { root.draft-attach(); }
+                        file-removed(i) => { root.draft-file-removed(i); }
+                        sent(text) => { root.message-sent(text); }
+                    }
+                    Caption { text: "Panneaux redimensionnables"; }
+                    Rectangle {
+                        height: 200px;
+                        border-radius: 20px;
+                        border-width: 1px;
+                        border-color: ChanTheme.border;
+                        background: ChanTheme.surface;
+                        split := SplitPane {
+                            label: "Largeur de la liste";
+                            size: 35;
+                            default-size: 35;
+                            maximum: 70;
+                            Text { x: 16px; y: 16px; width: split.first-size - 32px; text: "Bibliothèque"; color: ChanTheme.text; overflow: elide; }
+                            Text { x: split.second-start + 16px; y: 16px; width: split.second-size - 32px; text: "Détail de l’album"; color: ChanTheme.text; overflow: elide; }
+                        }
+                    }
+                    Caption { text: "Barre alphabétique"; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        artist-list := VirtualList { width: 420px; height: 405px; label: "Artistes"; rows: root.rail-artists; }
+                        AlphabetRail { height: 405px; present: root.artist-letters; current-index: root.artist-letter; selected(l) => { root.artist-letter = l; artist-list.scroll-to(root.artist-at(l)); } }
+                    }
+                    Caption { text: "Barre de sélection"; }
+                    Line {
+                        pick-a := Checkbox { text: "Choisir Lumières du port"; }
+                        pick-b := Checkbox { text: "Choisir Jardin lent"; }
+                        pick-c := Checkbox { text: "Choisir Ciel de cuivre"; }
+                    }
+                    Line {
+                        SelectionBar {
+                            count: root.picked-count;
+                            total: 3;
+                            cleared => { root.pick-all(false); }
+                            all-selected => { root.pick-all(true); }
+                            Button { text: "Mettre en favori"; size: s; variant: secondary; icon: ChanIcons.heart; }
+                            Button { text: "Jeter"; size: s; variant: danger; icon: ChanIcons.trash-2; }
+                        }
+                    }
+                }
+
+                Section {
+                    title: "Agenda et automatisations";
+                    Caption { text: "Calendrier du mois"; }
+                    MonthCalendar {
+                        label: "Sorties";
+                        today: { year: 2026, month: 12, day: 29 };
+                        day <=> root.release-day;
+                        days: root.releases;
+                        month-changed(y, m) => { root.releases-month(y, m); }
+                        selected(d, i) => { root.last-action = "Sortie " + d.day + "/" + d.month + " n° " + (i + 1); }
+                    }
+                    Caption { text: "Éditeur de règle"; }
+                    rule := RuleBuilder {
+                        label: "Nouvelle automatisation";
+                        sources: ["Films", "Musique"];
+                        events: root.rule-events;
+                        fields: root.rule-fields;
+                        field-index <=> root.rule-field;
+                        targets: ["Discussion", "Films"];
+                        actions: root.rule-actions;
+                        params <=> root.rule-params;
+                        source-changed(i) => { root.rule-source(i); }
+                        event-changed(i) => { root.rule-event(i); }
+                        target-changed(i) => { root.rule-target(i); }
+                        action-changed(i) => { root.rule-action(rule.target-index, i); }
+                    }
+                }
+
+                Section {
+                    title: "Activité et saisie rapide";
+                    Caption { text: "Carte d’activité"; }
+                    Heatmap { title: "Heures d’écoute par jour"; days: root.heat-days; months: root.heat-months; }
+                    Caption { text: "Bouton double"; }
+                    Line {
+                        SplitButton { text: "Télécharger en FLAC"; icon: ChanIcons.download; menu-label: "Autres formats"; items: [{ label: "MP3 320" }, { label: "Opus" }]; clicked => { root.last-action = "FLAC"; } activated(i) => { root.last-action = i == 0 ? "MP3" : "Opus"; } }
+                        SplitButton { text: "Ajouter à la file"; variant: secondary; menu-label: "Autres façons d’ajouter"; items: [{ label: "Lire ensuite" }]; }
+                    }
+                    Caption { text: "Code en cases"; }
+                    HorizontalLayout {
+                        alignment: start;
+                        spacing: 48px;
+                        PinInput { label: "Code d’appairage"; letters: true; help: "Affiché sur la télé."; completed(c) => { root.last-action = "Code " + c; } }
+                        pin-cells := PinInput { label: "Code du profil"; length: 4; secret: true; error: self.text.character-count == 4 && self.text != "1234" ? "Code incorrect." : ""; }
+                    }
+                    Caption { text: "Texte modifiable"; }
+                    Line { InlineEdit { label: "le nom de la liste"; text: "Dimanche matin"; saved(t) => { root.last-action = "Renommé : " + t; } } }
+                    Caption { text: "Texte défilant"; }
+                    Line { Rectangle { width: 260px; height: marquee.preferred-height; marquee := MarqueeText { text: "Avions en papier (en public au port, édition des 20 ans)"; active: marquee-on.checked; } } marquee-on := Switch { text: "Faire défiler le titre"; checked: true; } }
+                }
             }
         }
         }
@@ -843,6 +1307,20 @@ export component Galerie inherits Window {
         confirmed => { root.answer = "effacée"; }
         cancelled => { root.answer = "annulée"; }
     }
+    drawer := Drawer {
+        title: "Détail du service";
+        description: "Version 1.4.2, mise à jour il y a 2 h";
+        Timeline { label: "Historique du service"; entries: [{ title: "Version 1.4.2 en ligne", time: "il y a 2 h", tone: Tone.success }, { title: "Image construite", time: "il y a 2 h", icon: ChanIcons.rocket }]; }
+        HorizontalLayout { alignment: start; Button { text: "Redémarrer"; clicked => { drawer.close(); } } }
+    }
+    shortcuts-help := ShortcutsDialog {
+        shortcuts: [
+            { group: "Partout", label: "Palette de commandes", keys: ["Ctrl", "K"] },
+            { label: "Cette liste", keys: ["?"] },
+            { group: "Vidéo", label: "Lecture ou pause", keys: ["Espace"] },
+            { label: "Plein écran", keys: ["F"] },
+        ];
+    }
     box := Lightbox { images: root.pictures; }
     palette := CommandPalette {
         items: root.commands;
@@ -862,8 +1340,8 @@ export component Galerie inherits Window {
         step-shown(i) => {
             let y = i == 0 ? status-frame.absolute-position.y : i == 1 ? phone.absolute-position.y : qr.absolute-position.y;
             let h = i == 0 ? status-frame.height : i == 1 ? phone.height : qr.height;
-            scroller.viewport-y = Math.min(0px, Math.max(scroller.visible-height - scroller.viewport-height,
-                scroller.viewport-y + (root.height - h) / 2 - y));
+            scroller.content-y = Math.min(0px, Math.max(scroller.visible-height - scroller.content-height,
+                scroller.content-y + (root.height - h) / 2 - y));
         }
         steps: [
             { title: "Les pages d’état", text: "Une page claire pour chaque impasse : introuvable, erreur, session, accès, VPN.",
@@ -877,5 +1355,6 @@ export component Galerie inherits Window {
     ToastStack {
         toasts: root.toasts;
         dismissed(id) => { root.dismiss-toast(id); }
+        action(id) => { root.toast-action(id); }
     }
 }
