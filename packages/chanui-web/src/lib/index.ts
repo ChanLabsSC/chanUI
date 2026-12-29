@@ -121,6 +121,7 @@ export { default as VideoPlayer, type SubtitleTrack, type Chapter } from './comp
 
 // Full screens
 export { default as ProfilePicker, type Profile } from './components/ProfilePicker.svelte';
+export { default as PasswordGate } from './components/PasswordGate.svelte';
 export { default as SettingsPage, type SettingsSection } from './components/SettingsPage.svelte';
 export { default as LibraryView } from './components/LibraryView.svelte';
 export { default as DetailPage } from './components/DetailPage.svelte';

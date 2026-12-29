@@ -627,6 +627,30 @@ msgctxt "ProfilePicker"
 msgid "Add a profile"
 msgstr "Ajouter un profil"
 
+msgctxt "PasswordGate"
+msgid "Password required"
+msgstr "Mot de passe requis"
+
+msgctxt "PasswordGate"
+msgid "Enter the password to open {}."
+msgstr "Entre le mot de passe pour ouvrir {}."
+
+msgctxt "PasswordGate"
+msgid "Password"
+msgstr "Mot de passe"
+
+msgctxt "PasswordGate"
+msgid "Wrong password. Try again."
+msgstr "Mot de passe incorrect. Réessaie."
+
+msgctxt "PasswordGate"
+msgid "Enter the password."
+msgstr "Entre le mot de passe."
+
+msgctxt "PasswordGate"
+msgid "Unlock"
+msgstr "Déverrouiller"
+
 msgctxt "SettingsPage"
 msgid "Search settings"
 msgstr "Rechercher un réglage"

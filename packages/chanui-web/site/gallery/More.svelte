@@ -2,7 +2,7 @@
   import { Bell, Clapperboard, Heart, Palette, Play, Rocket, Trash2, User } from '@lucide/svelte';
   import {
     Badge, Button, Carousel, Chart, Checkbox, CodeBlock, ConnectionBanner, CopyField, DetailPage, Drawer, JobQueue, Kbd, LibraryView, MediaCard,
-    NotificationCenter, NumberField, OnScreenKeyboard, PasswordField, Popover, ProfilePicker, Rating, Segmented, ServiceStatus, SettingGroup, SettingRow,
+    NotificationCenter, NumberField, OnScreenKeyboard, PasswordField, PasswordGate, Popover, ProfilePicker, Rating, Segmented, ServiceStatus, SettingGroup, SettingRow,
     SettingsPage, ShortcutsDialog, Switch, Table, TextField, Timeline, VideoPlayer, WelcomeScreen, toast, toastUndo,
     type Job, type ServiceState, type Tone,
   } from '../../src/lib';
@@ -61,6 +61,11 @@ export async function restart(id: string) {
 
   let screen = $state('profiles');
   let who = $state('');
+  let unlocked = $state(false);
+  async function unlock(password: string) {
+    await new Promise((done) => setTimeout(done, 600));
+    return (unlocked = password === 'demo');
+  }
   let settingsAt = $state('general');
   let favourite = $state(false);
   let connection = $state('online');
@@ -162,7 +167,7 @@ export async function restart(id: string) {
 
 <Section title="Full screens" note="Ready-made screens, filled by the app.">
   <div class="scroll"><Segmented label="Shown screen" bind:value={screen} options={[
-    { value: 'profiles', label: 'Profiles' }, { value: 'signin', label: 'Sign in' }, { value: 'settings', label: 'Settings' }, { value: 'library', label: 'Library' }, { value: 'detail', label: 'Detail' },
+    { value: 'profiles', label: 'Profiles' }, { value: 'signin', label: 'Sign in' }, { value: 'gate', label: 'Password' }, { value: 'settings', label: 'Settings' }, { value: 'library', label: 'Library' }, { value: 'detail', label: 'Detail' },
   ]} /></div>
   <div class="screen" class:padded={screen === 'settings' || screen === 'library'}>
     {#if screen === 'profiles'}
@@ -176,6 +181,14 @@ export async function restart(id: string) {
         <PasswordField label="Password" />
         <Button>Sign in</Button>
       </WelcomeScreen>
+    {:else if screen === 'gate'}
+      {#if unlocked}
+        <p class="chosen" role="status">Photos is open. <Button variant="ghost" size="s" onclick={() => (unlocked = false)}>Lock again</Button></p>
+      {:else}
+        <PasswordGate heading="h3" app="Photos" onunlock={unlock}>
+          {#snippet footer()}The password of this demo is “demo”.{/snippet}
+        </PasswordGate>
+      {/if}
     {:else if screen === 'settings'}
       <SettingsPage bind:current={settingsAt} sections={[
         { id: 'general', label: 'Appearance', icon: Palette }, { id: 'alerts', label: 'Alerts', icon: Bell }, { id: 'playback', label: 'Playback', icon: Play },

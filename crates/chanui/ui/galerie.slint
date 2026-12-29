@@ -15,7 +15,7 @@ import {
     RepeatMode, QueueEntry, NowPlayingBar, LyricEntry, Lyrics, LightboxImage, Lightbox,
     ChanDensity, ChanSearch, Popover, Drawer, ShortcutsDialog, PasswordField, CopyField, NumberField, KeyboardLayout, ChanKeyboard, OnScreenKeyboard, Kbd, Rating, CodeKind, CodeSpan, CodeBlock,
     ChartPoint, Chart, Timeline, ServiceState, ServiceStatus, JobState, JobEntry, JobQueue, ConnectionStatus, ConnectionBanner,
-    NotificationEntry, NotificationCenter, Carousel, ChapterEntry, VideoPlayer, ProfilePicker, SettingsPage, LibraryView, DetailPage,
+    NotificationEntry, NotificationCenter, Carousel, ChapterEntry, VideoPlayer, ProfilePicker, PasswordGate, SettingsPage, LibraryView, DetailPage,
     TrackEntry, TrackList, Waveform, HeroEntry, HeroBanner, RequestState, RequestStatus,
     MessageComposer, SplitPane, SplitButton, SelectionBar, AlphabetRail, MarqueeText, HeatEntry, HeatMonth, Heatmap, PinInput, InlineEdit,
     CalendarEntry, CalendarDay, MonthCalendar, RuleField, RuleBuilder,
@@ -213,6 +213,8 @@ export component Galerie inherits Window {
         }
     }
     property <int> screen;
+    property <bool> gate-refused;
+    property <bool> gate-open;
     property <string> keyboard-result;
     property <string> profile: "aucun";
     in property <[MediaItem]> found;
@@ -1052,7 +1054,7 @@ export component Galerie inherits Window {
                 Section {
                     title: "Écrans complets";
                     note: "Des écrans prêts à remplir.";
-                    Segmented { label: "Écran affiché"; options: ["Profils", "Connexion", "Réglages", "Collection", "Fiche"]; current-index <=> root.screen; }
+                    Segmented { label: "Écran affiché"; options: ["Profils", "Connexion", "Réglages", "Collection", "Fiche", "Protégé"]; current-index <=> root.screen; }
                     Rectangle {
                         border-radius: 24px;
                         border-width: 1px;
@@ -1120,6 +1122,16 @@ export component Galerie inherits Window {
                                 second-icon: ChanIcons.heart;
                                 Carousel { title: "Dans le même genre"; items: root.found; item-width: 140px; }
                             }
+                            if root.screen == 5 && !root.gate-open: PasswordGate {
+                                app: "Photos";
+                                initial: "P";
+                                footer: "Le mot de passe de cette démo est « demo ».";
+                                refused <=> root.gate-refused;
+                                submitted(password) => {
+                                    if password == "demo" { root.gate-open = true; } else { root.gate-refused = true; }
+                                }
+                            }
+                            if root.screen == 5 && root.gate-open: Text { height: 80px; text: "Photos est ouvert"; horizontal-alignment: center; vertical-alignment: center; color: ChanTheme.text-muted; }
                         }
                     }
                 }

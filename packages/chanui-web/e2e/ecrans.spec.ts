@@ -189,6 +189,25 @@ test('library: search, filter, sort, list view', async ({ page }) => {
   await expect(view.getByRole('listitem').first()).toContainText('Track 4998');
 });
 
+test('password gate: empty, wrong, then right password', async ({ page }) => {
+  await page.getByRole('radio', { name: 'Password', exact: true }).click();
+  const gate = page.getByRole('region', { name: 'Password required' });
+  const field = gate.getByLabel('Password', { exact: true });
+  await gate.getByRole('button', { name: 'Unlock' }).click();
+  await expect(field).toHaveAccessibleDescription('Enter the password.');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('nope');
+  await expect(field).not.toHaveAttribute('aria-invalid');
+  await page.keyboard.press('Enter');
+  await expect(field).toBeDisabled();
+  await expect(field).toHaveAccessibleDescription('Wrong password. Try again.');
+  await expect(field).toBeFocused();
+  // The refused password is selected: typing replaces it.
+  await page.keyboard.type('demo');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Photos is open.')).toBeVisible();
+});
+
 test('connection banner: retry, then back online', async ({ page }) => {
   await page.getByRole('radio', { name: 'Offline', exact: true }).click();
   const banner = page.locator('.chanui-connection');
@@ -229,7 +248,7 @@ test('density changes the size of the controls, nothing overflows', async ({ pag
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
-for (const screen of ['Profiles', 'Sign in', 'Settings', 'Library', 'Detail']) {
+for (const screen of ['Profiles', 'Sign in', 'Password', 'Settings', 'Library', 'Detail']) {
   test(`screen “${screen}”: accessible, fits a phone`, async ({ page }) => {
     await page.getByRole('radio', { name: screen, exact: true }).click();
     const { createRequire } = await import('node:module');

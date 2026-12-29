@@ -5,6 +5,8 @@ import { Icon, Tone, Pressable } from "common.slint";
 import { Button, ButtonVariant } from "button.slint";
 import { TextField, Select } from "fields.slint";
 import { Badge } from "feedback.slint";
+import { PasswordField } from "small.slint";
+import { WelcomeScreen } from "pages.slint";
 import { NavItem } from "navigation.slint";
 import { ChanSearch } from "structure.slint";
 import { MediaRatio, MediaItem, MediaGrid, VirtualRow, VirtualList, ChipEntry, FilterChips } from "library.slint";
@@ -86,6 +88,43 @@ export component ProfilePicker inherits Rectangle {
             }
         }
     }
+}
+
+/**
+ * Asks for the password of a protected service. The app checks it in `submitted`, with `checking` on meanwhile,
+ * then shows the service, or sets `refused` (wrong password) or `failure` (any other message).
+ * Bind both with `<=>`: they are cleared when the user types or tries again.
+ */
+export component PasswordGate inherits WelcomeScreen {
+    in property <bool> checking;
+    in-out property <bool> refused;
+    in-out property <string> failure;
+    callback submitted(password: string);
+    property <bool> missing;
+    title: @tr("Password required");
+    subtitle: @tr("Enter the password to open {}.", root.app);
+    forward-focus: field;
+    changed refused => { if root.refused { field.select-all(); } }
+    function clear() {
+        root.missing = false;
+        root.refused = false;
+        root.failure = "";
+    }
+    function submit() {
+        if !root.checking {
+            root.clear();
+            field.focus();
+            if field.text == "" { root.missing = true; } else { root.submitted(field.text); }
+        }
+    }
+    field := PasswordField {
+        label: @tr("Password");
+        read-only: root.checking;
+        error: root.failure != "" ? root.failure : root.refused ? @tr("Wrong password. Try again.") : root.missing ? @tr("Enter the password.") : "";
+        edited => { root.clear(); }
+        accepted => { root.submit(); }
+    }
+    Button { text: @tr("Unlock"); loading: root.checking; clicked => { root.submit(); } }
 }
 
 /**

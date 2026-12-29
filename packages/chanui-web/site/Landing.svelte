@@ -248,7 +248,7 @@ app.run()`,
   </section>
 
   <p class="facts">
-    100 components · Svelte 5, Rust, C++, JavaScript, Python · light and dark themes · every page checked with axe and keyboard-only tests ·
+    101 components · Svelte 5, Rust, C++, JavaScript, Python · light and dark themes · every page checked with axe and keyboard-only tests ·
     fonts and icons bundled, no CDN · MIT licensed
   </p>
 

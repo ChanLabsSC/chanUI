@@ -11,7 +11,7 @@ ChanUI ships the same components, design tokens and motion in two places:
 
 Both are generated from one file, [`tokens/tokens.json`](tokens/tokens.json), so a colour, a radius or a duration changed there lands everywhere at once. The visual theme is called *Douceur*: soft colours, rounded shapes, Nunito type.
 
-- 100 components: buttons, fields, toasts, navigation, data views, charts, date and time inputs, media libraries, audio and video players, forms, ready-made screens, status pages, mobile patterns.
+- 101 components: buttons, fields, toasts, navigation, data views, charts, date and time inputs, media libraries, audio and video players, forms, ready-made screens, status pages, mobile patterns.
 - Accessible by default: real elements, visible focus ring, 4.5:1 contrast, 44 px targets, keyboard everywhere.
 - Calm motion: durations and curves from the tokens, no bounce, reduced motion respected.
 - Fully self-hosted: fonts and icons ship with the kit, nothing comes from a CDN.
@@ -244,7 +244,7 @@ The same names on web and native, unless noted.
 | Small components | `PasswordField`, `NumberField`, `CopyField`, `Kbd`, `Rating`, `CodeBlock`, `OnScreenKeyboard` (text or digits) |
 | Servers and tasks | `Chart` (bars or line), `Timeline`, `ServiceStatus`, `JobQueue` |
 | Video and rows | `VideoPlayer` (chapters, subtitles, audio tracks), `Carousel` |
-| Full screens | `ProfilePicker`, `SettingsPage` (sections and search), `LibraryView` (search, sort, filters, grid or list), `DetailPage` |
+| Full screens | `ProfilePicker`, `PasswordGate` (asks for the password of a protected service), `SettingsPage` (sections and search), `LibraryView` (search, sort, filters, grid or list), `DetailPage` |
 | Music and requests | `TrackList`, `Waveform`, `HeroBanner`, `RequestStatus` |
 | Messages, panels, long lists | `MessageComposer`, `SplitPane`, `SelectionBar`, `AlphabetRail`, `MarqueeText` |
 | Activity and quick input | `Heatmap`, `SplitButton`, `PinInput`, `InlineEdit` |

@@ -93,6 +93,10 @@ export component TextField {
         // Slint brings a position past the end back to the end.
         input.set-selection-offsets(1000000, 1000000);
     }
+    /** What is typed next replaces the whole text. */
+    public function select-all() {
+        input.select-all();
+    }
     /** Copies the whole text. */
     public function copy-all() {
         input.select-all();

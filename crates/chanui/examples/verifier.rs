@@ -920,6 +920,23 @@ fn main() {
     b.wait(50);
     b.find("Mettre en favori");
     b.shot("55-fiche");
+    b.click("Protégé");
+    b.click("Déverrouiller"); // empty: the field takes the focus
+    b.shot("55-mot-de-passe-vide");
+    for c in "non".chars() {
+        b.key(c);
+    }
+    b.key(Key::Return);
+    b.wait(50);
+    b.expect("Photos est ouvert", false);
+    b.shot("55-mot-de-passe-refuse");
+    // The refused password is selected: typing replaces it.
+    for c in "demo".chars() {
+        b.key(c);
+    }
+    b.key(Key::Return);
+    b.wait(50);
+    b.expect("Photos est ouvert", true);
 
     // Shared behaviours.
     b.click("Coupé");
